@@ -23,9 +23,9 @@ While Channel 4 launched an official Google TV app for Chromecast and Google TV 
 
 ## Screenshots
 
-| 5-Channel Live TV EPG with Top-Right Live PiP |
-| :---: |
-| ![FourPlay Live EPG with PiP](docs/screenshots/epg-pip.png) |
+| 10-Foot Big Screen Home | 5-Channel Live TV EPG with Top-Right Live PiP |
+| :---: | :---: |
+| ![FourPlay 10-Foot Home](docs/screenshots/home.png) | ![FourPlay Live EPG with PiP](docs/screenshots/epg-pip.png) |
 
 | Now & Next Channel-Zap Banner | FourPlay Options |
 | :---: | :---: |
