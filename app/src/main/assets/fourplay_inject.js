@@ -216,56 +216,54 @@
     "  background: #98F470 !important; color: #000000 !important; font-weight: 700;",
     "}",
 
-    /* Main Left-Hand Sidebar Update Entry + Seamless Update Modal */
-    "#fp-main-update-wrap {",
-    "  margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.16);",
-    "  width: 100%; box-sizing: border-box;",
-    "}",
+    /* Main Left-Hand Sidebar Update Entry + Full Right-Hand Native Update Page */
     "#fp-main-update-item {",
-    "  height: 64px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;",
-    "  padding: 0 28px 0 60px; font-family: sans-serif; font-size: 26px; font-weight: 500;",
-    "  color: #E5E7EB; background: transparent;",
+    "  height: 68px; box-sizing: border-box; display: flex; align-items: center;",
+    "  padding: 0 28px 0 60px; font-family: sans-serif; font-size: 27px; font-weight: 400;",
+    "  color: #E5E7EB; background: transparent; white-space: nowrap;",
     "}",
     "#fp-main-update-item.fp-upd-focused {",
     "  background: #98F470 !important; color: #000000 !important; font-weight: 700 !important;",
     "}",
-    "#fp-main-update-left { display: flex; align-items: center; gap: 12px; }",
-    "#fp-main-update-dot { width: 10px; height: 10px; border-radius: 50%; background: #98F470; display: inline-block; }",
-    "#fp-main-update-item.fp-upd-focused #fp-main-update-dot { background: #000000; }",
-    "#fp-main-update-ver { font-size: 18px; font-weight: 700; opacity: 0.85; }",
+    "#fp-main-update-item.fp-upd-active {",
+    "  background: #000000 !important; color: #FFFFFF !important; font-weight: 700 !important;",
+    "}",
     "body.fp-main-upd-focused [data-test-id='component-main-menu'] [class*='focused'],",
     "body.fp-main-upd-focused [data-test-id='component-main-menu'] [class*='active'] {",
     "  background: transparent !important; color: #D4D4D4 !important;",
     "}",
 
-    "#fp-update-modal {",
-    "  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 2147483480;",
-    "  background: rgba(0, 0, 0, 0.82); display: none; align-items: center; justify-content: center;",
-    "  font-family: sans-serif; color: #FFFFFF; transform: translateZ(0); will-change: transform;",
+    "#fp-update-pane {",
+    "  position: fixed; top: 0; left: 360px; right: 0; bottom: 0; z-index: 2147482900;",
+    "  background: #1D1D1D; color: #FFFFFF; font-family: sans-serif;",
+    "  padding: 118px 110px 80px 96px; box-sizing: border-box;",
+    "  display: none; flex-direction: column; justify-content: space-between;",
     "}",
-    "#fp-update-modal.fp-upd-visible { display: flex; }",
-    "#fp-update-box {",
-    "  width: 720px; max-width: 90vw; background: #1D1D1D; border: 1px solid rgba(255,255,255,0.16);",
-    "  padding: 36px 40px; box-shadow: 0 24px 64px rgba(0,0,0,0.85);",
-    "  display: flex; flex-direction: column; gap: 20px;",
-    "}",
-    "#fp-update-head { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 14px; }",
-    "#fp-update-title { font-size: 32px; font-weight: 800; font-style: italic; color: #FFFFFF; }",
-    "#fp-update-ver { font-size: 19px; font-family: monospace; color: #98F470; font-weight: 700; }",
-    "#fp-update-msg { font-size: 20px; color: #D1D5DB; line-height: 1.45; }",
-    "#fp-update-notes { font-size: 17px; color: #D1D5DB; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); padding: 14px 18px; white-space: pre-wrap; max-height: 150px; overflow: hidden; line-height: 1.45; }",
-    "#fp-update-prog-wrap { display: none; flex-direction: column; gap: 10px; }",
+    "#fp-update-pane.fp-upd-visible { display: flex; }",
+    "#fp-update-pane.fp-upd-fullscreen { left: 0; z-index: 2147483480; padding: 118px 160px 80px 160px; }",
+    "#fp-update-main { max-width: 1020px; display: flex; flex-direction: column; gap: 36px; }",
+    "#fp-update-title { font-size: 44px; font-weight: 800; font-style: italic; color: #FFFFFF; letter-spacing: -0.5px; }",
+    "#fp-update-notes-sec { display: flex; flex-direction: column; gap: 14px; }",
+    "#fp-update-notes-hdr { font-size: 16px; font-weight: 700; letter-spacing: 0.9px; text-transform: uppercase; color: #9CA3AF; }",
+    "#fp-update-notes-list { border-top: 1px solid rgba(255,255,255,0.14); padding-top: 18px; display: flex; flex-direction: column; gap: 12px; font-size: 22px; color: #E5E7EB; line-height: 1.45; }",
+    ".fp-upd-note-line { display: flex; gap: 14px; align-items: flex-start; }",
+    ".fp-upd-bullet { color: #98F470; font-weight: 800; }",
+    "#fp-update-status-msg { font-size: 21px; color: #D4D4D4; line-height: 1.45; display: none; }",
+    "#fp-update-prog-wrap { display: none; flex-direction: column; gap: 12px; max-width: 780px; }",
     "#fp-update-prog-wrap.fp-prog-active { display: flex; }",
-    "#fp-update-prog-top { display: flex; justify-content: space-between; font-size: 20px; font-weight: 700; }",
+    "#fp-update-prog-top { display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; }",
+    "#fp-update-prog-pct { color: #98F470; font-variant-numeric: tabular-nums; }",
     "#fp-update-prog-track { width: 100%; height: 10px; background: rgba(255,255,255,0.16); overflow: hidden; }",
     "#fp-update-prog-fill { height: 100%; width: 0%; background: #98F470; transition: width 0.14s linear; }",
-    "#fp-update-prog-sub { display: flex; justify-content: space-between; font-size: 16px; color: #9CA3AF; }",
-    "#fp-update-btns { display: flex; gap: 16px; }",
+    "#fp-update-prog-sub { display: flex; justify-content: space-between; font-size: 17px; color: #9CA3AF; }",
+    "#fp-update-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 24px; }",
+    "#fp-update-hint { font-size: 17px; color: #737373; }",
+    "#fp-update-btns { display: flex; gap: 18px; }",
     ".fp-upd-btn {",
-    "  flex: 1; text-align: center; padding: 16px 24px; font-size: 22px; font-weight: 700;",
-    "  background: rgba(255,255,255,0.1); color: #E5E7EB;",
+    "  padding: 18px 36px; font-size: 25px; font-weight: 500;",
+    "  background: #3D3D3D; color: #FFFFFF;",
     "}",
-    ".fp-upd-btn.fp-set-focused { background: #98F470 !important; color: #000000 !important; font-weight: 800; }",
+    ".fp-upd-btn.fp-set-focused { background: #98F470 !important; color: #000000 !important; font-weight: 700; }",
 
     /* ==================== 100% SOLID 5-CHANNEL EPG GRID ==================== */
     "#fp-epg-root {",
@@ -1512,11 +1510,9 @@
   } catch (e) {}
   document.body.classList.toggle("fp-epg-classic", epgClassicMode);
 
-  // Main Left Sidebar Update Entry & Seamless In-App Update Modal
-  var mainUpdateNavFocused = false;
-  var updateModalEl = null;
-  var updateModalOpen = false;
-  var updateModalFocusIdx = 0; // 0 = Install Now, 1 = Later
+  // Main Left Sidebar Update Entry & Full Right-Hand Update Page
+  var mainUpdateMode = "off"; // "off" | "nav" | "panel" | "modal"
+  var updatePaneEl = null;
   var updateModalDownloading = false;
 
   function isOnChannel4SettingsPage() {
@@ -1741,138 +1737,189 @@
 
   function ensureMainMenuUpdateItem() {
     var st = getNativeSettingsState();
-    var existingWrap = document.getElementById("fp-main-update-wrap");
+    var existing = document.getElementById("fp-main-update-item");
     if (!st.updateAvailable || !st.latestVersion) {
-      if (existingWrap && existingWrap.parentNode) existingWrap.parentNode.removeChild(existingWrap);
-      if (mainUpdateNavFocused) {
-        mainUpdateNavFocused = false;
-        document.body.classList.remove("fp-main-upd-focused");
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      if (mainUpdateMode === "nav" || mainUpdateMode === "panel") {
+        setMainUpdateMode("off");
       }
       return null;
     }
     var container = getMainMenuListContainer();
     if (!container) return null;
-    if (!existingWrap) {
-      existingWrap = document.createElement("div");
-      existingWrap.id = "fp-main-update-wrap";
-      existingWrap.innerHTML =
-        "<div id='fp-main-update-item'>" +
-          "<span id='fp-main-update-left'><span id='fp-main-update-dot'></span><span>Update</span></span>" +
-          "<span id='fp-main-update-ver'></span>" +
-        "</div>";
-      container.appendChild(existingWrap);
-    } else if (existingWrap.parentNode !== container || existingWrap !== container.lastElementChild) {
-      container.appendChild(existingWrap);
+    if (!existing) {
+      existing = document.createElement("div");
+      existing.id = "fp-main-update-item";
+      existing.textContent = "Update";
+      container.appendChild(existing);
+    } else if (existing.parentNode !== container || existing !== container.lastElementChild) {
+      container.appendChild(existing);
     }
-    var verEl = document.getElementById("fp-main-update-ver");
-    if (verEl) verEl.textContent = "v" + st.latestVersion;
-    var itemEl = document.getElementById("fp-main-update-item");
-    if (itemEl) {
-      itemEl.classList.toggle("fp-upd-focused", mainUpdateNavFocused);
-    }
-    document.body.classList.toggle("fp-main-upd-focused", mainUpdateNavFocused);
-    return itemEl;
+    existing.classList.toggle("fp-upd-focused", mainUpdateMode === "nav");
+    existing.classList.toggle("fp-upd-active", mainUpdateMode === "panel");
+    document.body.classList.toggle("fp-main-upd-focused", mainUpdateMode === "nav" || mainUpdateMode === "panel");
+    return existing;
   }
 
-  function buildUpdateModalDom() {
-    if (updateModalEl) return updateModalEl;
+  function buildUpdatePaneDom() {
+    if (updatePaneEl) return updatePaneEl;
     ensureStyles();
-    updateModalEl = document.createElement("div");
-    updateModalEl.id = "fp-update-modal";
-    updateModalEl.innerHTML = [
-      "<div id='fp-update-box'>",
-      "  <div id='fp-update-head'>",
-      "    <span id='fp-update-title'>FourPlay Update</span>",
-      "    <span id='fp-update-ver'></span>",
+    updatePaneEl = document.createElement("div");
+    updatePaneEl.id = "fp-update-pane";
+    updatePaneEl.innerHTML = [
+      "<div id='fp-update-main'>",
+      "  <div id='fp-update-title'>FourPlay Update</div>",
+      "  <div id='fp-update-spec' class='fp-info-grid'></div>",
+      "  <div id='fp-update-notes-sec'>",
+      "    <div id='fp-update-notes-hdr'>What's New</div>",
+      "    <div id='fp-update-notes-list'></div>",
       "  </div>",
-      "  <div id='fp-update-msg'></div>",
-      "  <div id='fp-update-notes'></div>",
+      "  <div id='fp-update-status-msg'></div>",
       "  <div id='fp-update-prog-wrap'>",
       "    <div id='fp-update-prog-top'><span id='fp-update-prog-label'>Downloading…</span><span id='fp-update-prog-pct'>0%</span></div>",
       "    <div id='fp-update-prog-track'><div id='fp-update-prog-fill'></div></div>",
-      "    <div id='fp-update-prog-sub'><span id='fp-update-prog-bytes'></span><span>Installing automatically when finished</span></div>",
+      "    <div id='fp-update-prog-sub'><span id='fp-update-prog-bytes'></span><span>Launching Android installer automatically when complete</span></div>",
       "  </div>",
+      "</div>",
+      "<div id='fp-update-foot'>",
+      "  <span id='fp-update-hint'></span>",
       "  <div id='fp-update-btns'>",
-      "    <div id='fp-upd-btn-install' class='fp-upd-btn'>Install Now</div>",
-      "    <div id='fp-upd-btn-later' class='fp-upd-btn'>Later</div>",
+      "    <div id='fp-upd-btn-install' class='fp-upd-btn'>Install Update</div>",
       "  </div>",
       "</div>"
     ].join("");
-    document.body.appendChild(updateModalEl);
-    return updateModalEl;
+    document.body.appendChild(updatePaneEl);
+    return updatePaneEl;
   }
 
-  function renderUpdateModalFocus() {
-    var b0 = document.getElementById("fp-upd-btn-install");
-    var b1 = document.getElementById("fp-upd-btn-later");
-    if (b0) b0.classList.toggle("fp-set-focused", !updateModalDownloading && updateModalFocusIdx === 0);
-    if (b1) b1.classList.toggle("fp-set-focused", !updateModalDownloading && updateModalFocusIdx === 1);
+  function parseReleaseNoteLines(raw) {
+    if (!raw) return ["Bug fixes and performance improvements."];
+    var lines = String(raw).split(/\r?\n/);
+    var out = [];
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i].trim();
+      if (!ln || ln.indexOf("#") === 0) continue;
+      ln = ln.replace(/^[-*•]\s+/, "").replace(/\*\*(.*?)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1").trim();
+      if (ln) out.push(ln);
+      if (out.length >= 5) break;
+    }
+    return out.length ? out : ["Bug fixes and performance improvements."];
+  }
+
+  function formatByteSize(bytes) {
+    if (!bytes || bytes <= 0) return "0 KB";
+    if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    return Math.max(1, Math.round(bytes / 1024)) + " KB";
+  }
+
+  function renderUpdatePane() {
+    ensureMainMenuUpdateItem();
+    if (mainUpdateMode === "off") {
+      if (updatePaneEl) {
+        updatePaneEl.classList.remove("fp-upd-visible", "fp-upd-fullscreen");
+      }
+      return;
+    }
+    buildUpdatePaneDom();
+    var st = getNativeSettingsState();
+    var curVer = st.version || "1.3.1";
+    var nextVer = st.latestVersion || "";
+    updatePaneEl.classList.add("fp-upd-visible");
+    updatePaneEl.classList.toggle("fp-upd-fullscreen", mainUpdateMode === "modal");
+
+    document.getElementById("fp-update-spec").innerHTML =
+      "<div class='fp-info-k'>Installed Version</div><div class='fp-info-c'>:</div><div class='fp-info-v'>v" + escapeHtml(curVer) + "</div>" +
+      "<div class='fp-info-k'>Available Version</div><div class='fp-info-c'>:</div><div class='fp-info-v fp-info-lime'>v" + escapeHtml(nextVer) + "</div>" +
+      "<div class='fp-info-k'>Release Source</div><div class='fp-info-c'>:</div><div class='fp-info-v'>GitHub Releases (mehmehspezumweh/fourplay)</div>";
+
+    document.getElementById("fp-update-notes-hdr").textContent =
+      nextVer ? ("What's New in v" + nextVer) : "What's New";
+    var noteLines = parseReleaseNoteLines(st.latestNotes);
+    var nHtml = [];
+    for (var i = 0; i < noteLines.length; i++) {
+      nHtml.push(
+        "<div class='fp-upd-note-line'><span class='fp-upd-bullet'>•</span><span>" +
+          escapeHtml(noteLines[i]) + "</span></div>"
+      );
+    }
+    document.getElementById("fp-update-notes-list").innerHTML = nHtml.join("");
+
+    var btn = document.getElementById("fp-upd-btn-install");
+    var btnsWrap = document.getElementById("fp-update-btns");
+    var hint = document.getElementById("fp-update-hint");
+    if (!updateModalDownloading) {
+      btnsWrap.style.display = "flex";
+      btn.textContent = nextVer ? ("Install Update v" + nextVer) : "Install Update";
+      btn.classList.toggle("fp-set-focused", mainUpdateMode === "panel" || mainUpdateMode === "modal");
+      if (mainUpdateMode === "nav") {
+        hint.textContent = "Press OK or RIGHT to install FourPlay v" + nextVer;
+      } else {
+        hint.textContent = "Press OK to download & install  ·  LEFT or BACK to return";
+      }
+    }
+  }
+
+  function setMainUpdateMode(mode) {
+    mainUpdateMode = mode;
+    if (mode === "off") {
+      updateModalDownloading = false;
+      if (updatePaneEl) {
+        var pw = document.getElementById("fp-update-prog-wrap");
+        if (pw) pw.classList.remove("fp-prog-active");
+        var sm = document.getElementById("fp-update-status-msg");
+        if (sm) sm.style.display = "none";
+      }
+    }
+    renderUpdatePane();
   }
 
   function openUpdateModal() {
-    buildUpdateModalDom();
-    var st = getNativeSettingsState();
     updateModalDownloading = false;
-    updateModalFocusIdx = 0;
-    document.getElementById("fp-update-ver").textContent =
-      "v" + (st.version || "1.3.0") + " → v" + (st.latestVersion || "");
-    document.getElementById("fp-update-msg").textContent =
-      "A newer version of FourPlay is ready to install. The update downloads in-app and launches the Android installer automatically.";
-    var notesEl = document.getElementById("fp-update-notes");
-    if (st.latestNotes && st.latestNotes.trim()) {
-      notesEl.textContent = st.latestNotes.trim();
-      notesEl.style.display = "block";
-    } else {
-      notesEl.style.display = "none";
-    }
-    document.getElementById("fp-update-prog-wrap").classList.remove("fp-prog-active");
-    document.getElementById("fp-update-btns").style.display = "flex";
-    document.getElementById("fp-upd-btn-install").textContent = "Install Now";
-    renderUpdateModalFocus();
-    updateModalOpen = true;
-    updateModalEl.classList.add("fp-upd-visible");
-  }
-
-  function closeUpdateModal() {
-    updateModalOpen = false;
-    updateModalDownloading = false;
-    if (updateModalEl) updateModalEl.classList.remove("fp-upd-visible");
+    setMainUpdateMode("modal");
   }
 
   window.__fourplayOnUpdateProgress = function (state, pct, loaded, total, msg) {
-    if (!updateModalEl) buildUpdateModalDom();
+    if (!updatePaneEl) buildUpdatePaneDom();
     var progWrap = document.getElementById("fp-update-prog-wrap");
     var btns = document.getElementById("fp-update-btns");
-    var msgEl = document.getElementById("fp-update-msg");
+    var statusEl = document.getElementById("fp-update-status-msg");
+    var hintEl = document.getElementById("fp-update-hint");
     if (state === "downloading") {
       updateModalDownloading = true;
+      statusEl.style.display = "none";
       progWrap.classList.add("fp-prog-active");
       btns.style.display = "none";
-      document.getElementById("fp-update-prog-label").textContent = msg || "Downloading update…";
+      var st = getNativeSettingsState();
+      document.getElementById("fp-update-prog-label").textContent =
+        msg || ("Downloading FourPlay v" + (st.latestVersion || "") + "…");
       document.getElementById("fp-update-prog-pct").textContent = pct + "%";
       document.getElementById("fp-update-prog-fill").style.width = pct + "%";
-      var mbLoaded = (loaded / (1024 * 1024)).toFixed(2);
-      var mbTotal = total > 0 ? (total / (1024 * 1024)).toFixed(2) + " MB" : "…";
-      document.getElementById("fp-update-prog-bytes").textContent = mbLoaded + " MB / " + mbTotal;
+      document.getElementById("fp-update-prog-bytes").textContent =
+        formatByteSize(loaded) + (total > 0 ? (" / " + formatByteSize(total)) : "");
+      hintEl.textContent = "Downloading update — your Channel 4 login and settings are preserved";
     } else if (state === "installing") {
       updateModalDownloading = false;
       progWrap.classList.add("fp-prog-active");
-      document.getElementById("fp-update-prog-label").textContent = "Launching Android installer…";
+      document.getElementById("fp-update-prog-label").textContent = "Download complete — launching Android installer…";
       document.getElementById("fp-update-prog-pct").textContent = "100%";
       document.getElementById("fp-update-prog-fill").style.width = "100%";
-      msgEl.textContent = "Select Update on the Android system prompt to finish installing. Your Channel 4 login and settings are preserved.";
+      statusEl.textContent = "Select Update on the Android system prompt to finish installing. Your Channel 4 login and settings are preserved.";
+      statusEl.style.display = "block";
       btns.style.display = "flex";
-      document.getElementById("fp-upd-btn-install").textContent = "Retry Installer";
-      updateModalFocusIdx = 1;
-      renderUpdateModalFocus();
+      var btn = document.getElementById("fp-upd-btn-install");
+      btn.textContent = "Retry Installer";
+      btn.classList.add("fp-set-focused");
+      hintEl.textContent = "Press BACK to return";
     } else if (state === "permission" || state === "error") {
       updateModalDownloading = false;
       progWrap.classList.remove("fp-prog-active");
-      msgEl.textContent = msg || "Update could not complete.";
+      statusEl.textContent = msg || "Update could not complete.";
+      statusEl.style.display = "block";
       btns.style.display = "flex";
-      document.getElementById("fp-upd-btn-install").textContent = "Try Again";
-      updateModalFocusIdx = 0;
-      renderUpdateModalFocus();
+      var errBtn = document.getElementById("fp-upd-btn-install");
+      errBtn.textContent = "Try Again";
+      errBtn.classList.add("fp-set-focused");
+      hintEl.textContent = "Press OK to retry  ·  BACK to return";
     }
   };
 
@@ -2919,14 +2966,14 @@
   // 6. Single-Shot Deterministic Back Router (Called by MainActivity on BACK)
   // ---------------------------------------------------------------------------
   window.__fourplayOnBack = function () {
-    // 0. Update modal, Diagnostics modal, Reminder modal, or active alert banner
-    if (updateModalOpen) {
-      if (!updateModalDownloading) closeUpdateModal();
-      return;
-    }
-    if (mainUpdateNavFocused) {
-      mainUpdateNavFocused = false;
-      ensureMainMenuUpdateItem();
+    // 0. Update page, Diagnostics modal, Reminder modal, or active alert banner
+    if (mainUpdateMode !== "off") {
+      if (updateModalDownloading) return;
+      if (mainUpdateMode === "panel") {
+        setMainUpdateMode("nav");
+      } else {
+        setMainUpdateMode("off");
+      }
       return;
     }
     if (diagModalOpen) {
@@ -3032,33 +3079,20 @@
       if (e.__fpSynthetic) return;
       var kc = e.keyCode || e.which;
 
-      // Priority 0: Update Modal, Diagnostics Modal, Reminder Modal, or Active Alert Toast
-      if (updateModalOpen) {
+      // Priority 0: Fullscreen Update Modal / Panel, Diagnostics Modal, Reminder Modal, or Alert Toast
+      if (mainUpdateMode === "modal" || mainUpdateMode === "panel") {
         swallowEvent(e);
         if (updateModalDownloading) return;
-        if (kc === 37) {
-          updateModalFocusIdx = 0;
-          renderUpdateModalFocus();
-          return;
-        }
-        if (kc === 39) {
-          updateModalFocusIdx = 1;
-          renderUpdateModalFocus();
-          return;
-        }
         if (kc === 13) {
           swallowKeyUpUntilMs = Date.now() + 240;
-          if (updateModalFocusIdx === 0) {
-            if (window.FourPlayBridge && window.FourPlayBridge.downloadAndInstallUpdate) {
-              window.FourPlayBridge.downloadAndInstallUpdate();
-            }
-          } else {
-            closeUpdateModal();
+          if (window.FourPlayBridge && window.FourPlayBridge.downloadAndInstallUpdate) {
+            window.FourPlayBridge.downloadAndInstallUpdate();
           }
           return;
         }
-        if (kc === 27 || kc === 8) {
-          closeUpdateModal();
+        if (kc === 37 || kc === 27 || kc === 8) {
+          swallowKeyUpUntilMs = Date.now() + 240;
+          setMainUpdateMode(mainUpdateMode === "panel" ? "nav" : "off");
           return;
         }
         return;
@@ -3340,23 +3374,21 @@
       if (isMainMenuOpen() && !epgForceModal && !isLivePlayerActive()) {
         var stUpd = getNativeSettingsState();
         var hasMainUpdate = !!(stUpd.updateAvailable && stUpd.latestVersion);
-        if (mainUpdateNavFocused) {
+        if (mainUpdateMode === "nav") {
           if (kc === 38) {
             swallowEvent(e);
-            mainUpdateNavFocused = false;
-            ensureMainMenuUpdateItem();
+            setMainUpdateMode("off");
             return;
           }
           if (kc === 13 || kc === 39) {
             swallowEvent(e);
             swallowKeyUpUntilMs = Date.now() + 240;
-            openUpdateModal();
+            setMainUpdateMode("panel");
             return;
           }
           if (kc === 27 || kc === 8 || kc === 37) {
             swallowEvent(e);
-            mainUpdateNavFocused = false;
-            ensureMainMenuUpdateItem();
+            setMainUpdateMode("off");
             return;
           }
           if (kc === 40) {
@@ -3369,8 +3401,7 @@
           var fTxt = (fItem && fItem.textContent) ? fItem.textContent.toLowerCase() : "";
           if (fTxt.indexOf("help") !== -1 || fTxt.indexOf("exit") !== -1) {
             swallowEvent(e);
-            mainUpdateNavFocused = true;
-            ensureMainMenuUpdateItem();
+            setMainUpdateMode("nav");
             return;
           }
         }
@@ -3559,7 +3590,7 @@
         swallowEvent(e);
         return;
       }
-      if (getActiveConfirmModal() || updateModalOpen || mainUpdateNavFocused || fpSettingsMode !== "off" || isEpgCapturingKeys() || osdVisible) {
+      if (getActiveConfirmModal() || mainUpdateMode !== "off" || fpSettingsMode !== "off" || isEpgCapturingKeys() || osdVisible) {
         if (kc === 13 || kc === 37 || kc === 38 || kc === 39 || kc === 40) {
           swallowEvent(e);
         }
@@ -3603,9 +3634,8 @@
       if (menuClassObserver) menuClassObserver.disconnect();
       menuClassObserver = new MutationObserver(function () {
         syncMenuScrimState();
-        if (!isMainMenuOpen() && mainUpdateNavFocused) {
-          mainUpdateNavFocused = false;
-          ensureMainMenuUpdateItem();
+        if (!isMainMenuOpen() && (mainUpdateMode === "nav" || mainUpdateMode === "panel")) {
+          setMainUpdateMode("off");
         }
       });
       menuClassObserver.observe(m, { attributes: true, attributeFilter: ["class"] });
