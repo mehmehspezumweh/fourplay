@@ -17,17 +17,33 @@
  *    clean horizontal bar (zero clunky buttons underneath).
  */
 (function () {
-  if (window.__fourplayerInitialized) {
+  if (window.__fourplayInitialized) {
     return;
   }
-  window.__fourplayerInitialized = true;
+  window.__fourplayInitialized = true;
+
+  // ---------------------------------------------------------------------------
+  // 0. Lightweight In-Memory Diagnostics Ring Buffer (Zero Personal Data)
+  // ---------------------------------------------------------------------------
+  var diagEvents = [];
+  function logDiag(msg) {
+    var d = new Date();
+    var ts =
+      String(d.getHours()).padStart(2, "0") + ":" +
+      String(d.getMinutes()).padStart(2, "0") + ":" +
+      String(d.getSeconds()).padStart(2, "0");
+    diagEvents.push("[" + ts + "] " + msg);
+    if (diagEvents.length > 40) diagEvents.shift();
+  }
+  logDiag("FourPlay v1.1.0 init");
 
   // ---------------------------------------------------------------------------
   // 1. Native Exit Bridge & Styles
   // ---------------------------------------------------------------------------
   window.close = function () {
-    if (window.FourPlayerBridge && window.FourPlayerBridge.closeApp) {
-      window.FourPlayerBridge.closeApp();
+    logDiag("window.close -> closeApp");
+    if (window.FourPlayBridge && window.FourPlayBridge.closeApp) {
+      window.FourPlayBridge.closeApp();
     }
   };
 
@@ -218,7 +234,7 @@
     "}",
     "#fp-epg-art-wrap {",
     "  display: none; width: 492px; min-width: 492px; height: 276px; border-radius: 10px; overflow: hidden;",
-    "  background: #070B14; position: relative; border: 1px solid rgba(152,244,112,0.35);",
+    "  background: #070B14; position: relative; border: none;",
     "}",
     "#fp-epg-root.fp-pip-active #fp-epg-art-wrap { display: block; }",
     "#fp-epg-art { display: none !important; }",
@@ -248,13 +264,13 @@
     "}",
     ".fp-epg-ch-cell {",
     "  width: 210px; min-width: 210px; background: #0A101E; border-right: 1px solid rgba(255,255,255,0.09);",
-    "  display: flex; align-items: center; padding: 0 20px; gap: 14px; box-sizing: border-box; z-index: 5;",
+    "  display: flex; align-items: center; justify-content: center; padding: 0 18px; box-sizing: border-box; z-index: 5;",
     "}",
     ".fp-epg-row.fp-row-active .fp-epg-ch-cell {",
     "  background: #131D33; border-right: 3px solid #98F470;",
     "}",
-    ".fp-ch-dot { width: 10px; height: 40px; border-radius: 4px; }",
-    ".fp-ch-name { font-size: 22px; font-weight: 800; color: #FFFFFF; }",
+    ".fp-ch-logo { display: inline-flex; align-items: center; justify-content: center; }",
+    ".fp-pip-logo { display: inline-flex; align-items: center; vertical-align: middle; margin-left: 4px; }",
     ".fp-epg-track-viewport { flex: 1; overflow: hidden; position: relative; background: #070B14; }",
     ".fp-epg-track { position: absolute; top: 7px; bottom: 7px; left: 0; transition: transform 0.16s ease-out; }",
     ".fp-prog-cell {",
@@ -462,7 +478,26 @@
     "#fp-rem-toast.fp-rem-toast-visible { display: flex; }",
     "#fp-rem-toast-head { font-size: 15px; font-weight: 800; color: #98F470; letter-spacing: 0.4px; }",
     "#fp-rem-toast-title { font-size: 22px; font-weight: 800; color: #FFFFFF; }",
-    "#fp-rem-toast-hint { font-size: 15px; color: #CBD5E1; }"
+    "#fp-rem-toast-hint { font-size: 15px; color: #CBD5E1; }",
+
+    /* ==================== DIAGNOSTICS / REPORT ISSUE MODAL ==================== */
+    "#fp-diag-modal {",
+    "  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 2147483460;",
+    "  background: rgba(5, 8, 15, 0.86); display: none; align-items: center; justify-content: center;",
+    "  font-family: sans-serif; color: #F8FAFC; transform: translateZ(0); will-change: transform;",
+    "}",
+    "#fp-diag-modal.fp-diag-visible { display: flex; }",
+    "#fp-diag-box {",
+    "  width: 920px; max-width: 92vw; background: #0E1525; border: 1px solid rgba(255,255,255,0.16);",
+    "  border-radius: 14px; padding: 28px 34px; box-shadow: 0 24px 60px rgba(0,0,0,0.85);",
+    "  display: flex; flex-direction: column; gap: 14px;",
+    "}",
+    "#fp-diag-head { display: flex; align-items: center; justify-content: space-between; }",
+    "#fp-diag-title { font-size: 26px; font-weight: 800; color: #FFFFFF; }",
+    "#fp-diag-sub { font-size: 16px; color: #98F470; font-weight: 700; }",
+    "#fp-diag-meta { font-size: 16px; color: #CBD5E1; background: #141E33; padding: 12px 16px; border-radius: 8px; font-family: monospace; line-height: 1.5; }",
+    "#fp-diag-log { font-size: 14px; color: #94A3B8; background: #070B14; padding: 14px 16px; border-radius: 8px; font-family: monospace; line-height: 1.45; max-height: 290px; overflow: hidden; white-space: pre-wrap; }",
+    "#fp-diag-foot { font-size: 15px; color: #94A3B8; display: flex; justify-content: space-between; }"
   ].join("\n");
 
   // Crisp inline SVG icons for unified Player OSD
@@ -487,9 +522,9 @@
     "<path d='M10.2 10.2a2 2 0 1 0 0 3.6'/><path d='M16.2 10.2a2 2 0 1 0 0 3.6'/></svg>";
 
   function ensureStyles() {
-    if (!document.getElementById("fourplayer-tv-style")) {
+    if (!document.getElementById("fourplay-tv-style")) {
       var st = document.createElement("style");
-      st.id = "fourplayer-tv-style";
+      st.id = "fourplay-tv-style";
       st.textContent = BASE_CSS;
       (document.head || document.documentElement).appendChild(st);
     }
@@ -662,12 +697,49 @@
   // ---------------------------------------------------------------------------
   // 3. Cinema-Grade Unified SVG Transport & Time Slider OSD
   // ---------------------------------------------------------------------------
+  // Crisp inline SVG channel icons (Channel 4 official 9-polygon mark + sister channel marks)
+  var SVG_CH_C4 =
+    "<svg viewBox='0 0 180 240' height='36' fill='#98F470' aria-label='Channel 4'>" +
+    "<polygon points='76.8,170.7 99.4,170.7 99.4,240 76.8,240'/>" +
+    "<polygon points='109.5,217.4 160.4,217.4 160.4,240 109.5,240'/>" +
+    "<polygon points='142.1,138.1 177.6,138.1 177.6,160.7 142.1,160.7'/>" +
+    "<polygon points='44.1,217.4 66.7,217.4 66.7,240 44.1,240'/>" +
+    "<polygon points='66.7,89.4 66.7,53.5 6.4,128 35.5,128'/>" +
+    "<polygon points='76.8,128 99.4,128 99.4,13.3 76.8,41.1'/>" +
+    "<polygon points='132.1,31.8 109.5,59.7 109.5,207.4 132.1,207.4'/>" +
+    "<polygon points='0,138.1 99.4,138.1 99.4,160.7 0,160.7'/>" +
+    "<polygon points='112.6,0 109.5,3.9 109.5,43.7 132.1,15.8'/></svg>";
+  var SVG_CH_E4 =
+    "<svg viewBox='0 0 96 44' height='34' aria-label='E4'>" +
+    "<rect x='2' y='2' width='92' height='40' rx='8' fill='#7C3AED'/>" +
+    "<text x='48' y='31' text-anchor='middle' font-family='sans-serif' font-size='27' font-weight='900' fill='#FFFFFF' letter-spacing='1'>E4</text></svg>";
+  var SVG_CH_F4 =
+    "<svg viewBox='0 0 124 44' height='34' aria-label='Film4'>" +
+    "<rect x='2' y='2' width='120' height='40' rx='8' fill='#DC2626'/>" +
+    "<text x='62' y='30' text-anchor='middle' font-family='sans-serif' font-size='24' font-weight='900' fill='#FFFFFF' letter-spacing='1.2'>FILM4</text></svg>";
+  var SVG_CH_M4 =
+    "<svg viewBox='0 0 132 44' height='34' aria-label='More4'>" +
+    "<rect x='2' y='2' width='128' height='40' rx='8' fill='#0891B2'/>" +
+    "<text x='66' y='30' text-anchor='middle' font-family='sans-serif' font-size='23' font-weight='900' fill='#FFFFFF' letter-spacing='0.8'>MORE4</text></svg>";
+  var SVG_CH_4S =
+    "<svg viewBox='0 0 132 44' height='34' aria-label='4seven'>" +
+    "<rect x='2' y='2' width='128' height='40' rx='8' fill='#2563EB'/>" +
+    "<text x='66' y='30' text-anchor='middle' font-family='sans-serif' font-size='22' font-weight='900' fill='#FFFFFF' letter-spacing='0.5'>4seven</text></svg>";
+
+  function channelLogoHtml(ch, heightPx) {
+    var svg = ch && ch.logoSvg ? ch.logoSvg : "";
+    if (heightPx && svg) {
+      svg = svg.replace(/height='\d+'/, "height='" + heightPx + "'");
+    }
+    return svg || escapeHtml(ch ? ch.name : "Channel 4");
+  }
+
   var CHANNELS = [
-    { id: "C4", name: "Channel 4", color: "#98F470" },
-    { id: "E4", name: "E4", color: "#9B4DFF" },
-    { id: "F4", name: "Film4", color: "#FF3344" },
-    { id: "M4", name: "More4", color: "#00D4D2" },
-    { id: "4S", name: "4seven", color: "#4DA6FF" }
+    { id: "C4", name: "Channel 4", color: "#98F470", logoSvg: SVG_CH_C4 },
+    { id: "E4", name: "E4", color: "#9B4DFF", logoSvg: SVG_CH_E4 },
+    { id: "F4", name: "Film4", color: "#FF3344", logoSvg: SVG_CH_F4 },
+    { id: "M4", name: "More4", color: "#00D4D2", logoSvg: SVG_CH_M4 },
+    { id: "4S", name: "4seven", color: "#4DA6FF", logoSvg: SVG_CH_4S }
   ];
 
   var currentLiveChannelId = "C4";
@@ -1201,7 +1273,7 @@
       pipVideoEl.style.setProperty("object-fit", "cover", "important");
       pipVideoEl.style.setProperty("z-index", "2147483240", "important");
       pipVideoEl.style.setProperty("border-radius", "10px", "important");
-      pipVideoEl.style.setProperty("border", "2px solid rgba(152,244,112,0.8)", "important");
+      pipVideoEl.style.setProperty("border", "none", "important");
       pipVideoEl.style.setProperty("box-shadow", "0 14px 36px rgba(0,0,0,0.75)", "important");
       pipVideoEl.style.setProperty("pointer-events", "none", "important");
       pipVideoEl.style.setProperty("display", "block", "important");
@@ -1221,7 +1293,8 @@
     pipBadgeEl.style.top = Math.round(r.bottom - 38) + "px";
     pipBadgeEl.style.width = Math.round(r.width) + "px";
     var curCh = getChannelObjById(currentLiveChannelId);
-    document.getElementById("fp-pip-label").textContent = "LIVE · " + curCh.name;
+    document.getElementById("fp-pip-label").innerHTML =
+      "LIVE <span class='fp-pip-logo'>" + channelLogoHtml(curCh, 20) + "</span>";
     var selCh = CHANNELS[epgRow];
     document.getElementById("fp-pip-action").textContent =
       (selCh && selCh.id === currentLiveChannelId) ? "OK: Fullscreen" : "OK: Switch";
@@ -1289,8 +1362,33 @@
     }, 110);
   }
 
+  var suppressAutoEpgUntil = 0;
+
+  function exitEpgPipToSidebar() {
+    logDiag("exitEpgPipToSidebar");
+    suppressAutoEpgUntil = Date.now() + 2600;
+    restorePipVideo();
+    hideEpg();
+    dispatchSingleEscape(90);
+    var checks = 0;
+    var openedSidebar = false;
+    var guard = setInterval(function () {
+      checks++;
+      if (!openedSidebar && !isLivePlayerActive() && isOnLiveTvRoute()) {
+        openedSidebar = true;
+        if (!isMainMenuOpen()) {
+          dispatchSingleEscape(90);
+        }
+      }
+      if (isMainMenuOpen() || checks >= 20 || Date.now() > suppressAutoEpgUntil) {
+        clearInterval(guard);
+      }
+    }, 110);
+  }
+
   function exitLivePlayerToEpg() {
     if (!epgClassicMode && getActiveVideo()) {
+      logDiag("Live -> EPG PiP (" + currentLiveChannelId + ")");
       enterEpgPip();
       return;
     }
@@ -1432,6 +1530,13 @@
         }
       },
       {
+        label: "Diagnostics / Report Issue",
+        value: "Log",
+        run: function () {
+          openDiagModal();
+        }
+      },
+      {
         label: "Clear Cache & Sign Out",
         value: "Reset",
         run: function () {
@@ -1441,6 +1546,55 @@
         }
       }
     ];
+  }
+
+  var diagModalEl = null;
+  var diagModalOpen = false;
+
+  function openDiagModal() {
+    ensureStyles();
+    if (!diagModalEl) {
+      diagModalEl = document.createElement("div");
+      diagModalEl.id = "fp-diag-modal";
+      diagModalEl.innerHTML = [
+        "<div id='fp-diag-box'>",
+        "  <div id='fp-diag-head'>",
+        "    <span id='fp-diag-title'>FourPlay Diagnostics</span>",
+        "    <span id='fp-diag-sub'>github.com/mehmehspezumweh/fourplay/issues</span>",
+        "  </div>",
+        "  <div id='fp-diag-meta'></div>",
+        "  <div id='fp-diag-log'></div>",
+        "  <div id='fp-diag-foot'><span>Snap a photo of this screen when reporting an issue</span><span>Press BACK to close</span></div>",
+        "</div>"
+      ].join("");
+      document.body.appendChild(diagModalEl);
+    }
+    var dev = { manufacturer: "", model: "Android TV", android: "?", sdk: "?", version: "1.1.0" };
+    try {
+      if (window.FourPlayBridge && window.FourPlayBridge.getDeviceInfoJson) {
+        dev = JSON.parse(window.FourPlayBridge.getDeviceInfoJson());
+      }
+    } catch (e) {}
+    var uaMatch = (navigator.userAgent || "").match(/Chrome\/([0-9.]+)/);
+    var wvVer = uaMatch ? uaMatch[1] : "unknown";
+    var hist = getReactRouterHistory();
+    var route = (hist && hist.location && hist.location.pathname) || window.location.hash || "/";
+    document.getElementById("fp-diag-meta").textContent =
+      "App: FourPlay v" + (dev.version || "1.1.0") +
+      "  |  Device: " + (dev.manufacturer ? dev.manufacturer + " " : "") + dev.model +
+      "  |  Android " + dev.android + " (API " + dev.sdk + ")\n" +
+      "WebView Chrome/" + wvVer +
+      "  |  Viewport: " + window.innerWidth + "x" + window.innerHeight +
+      "  |  Route: " + route;
+    document.getElementById("fp-diag-log").textContent =
+      diagEvents.slice(-14).join("\n") || "(no events recorded yet)";
+    diagModalOpen = true;
+    diagModalEl.classList.add("fp-diag-visible");
+  }
+
+  function closeDiagModal() {
+    diagModalOpen = false;
+    if (diagModalEl) diagModalEl.classList.remove("fp-diag-visible");
   }
 
   function buildSettingsPaneDom() {
@@ -1772,8 +1926,7 @@
       rowsHtml.push(
         "<div class='fp-epg-row' data-row='" + r + "'>" +
           "<div class='fp-epg-ch-cell'>" +
-            "<div class='fp-ch-dot' style='background:" + ch.color + "'></div>" +
-            "<div class='fp-ch-name'>" + escapeHtml(ch.name) + "</div>" +
+            "<div class='fp-ch-logo'>" + channelLogoHtml(ch, 34) + "</div>" +
           "</div>" +
           "<div class='fp-epg-track-viewport'>" +
             "<div class='fp-epg-track' style='width:" + totalWidthPx + "px'>" +
@@ -1955,7 +2108,7 @@
       return;
     }
     epgLoading = true;
-    fetch("/__fourplayer/epg.json")
+    fetch("/__fourplay/epg.json")
       .then(function (r) { return r.json(); })
       .then(function (json) {
         epgLoading = false;
@@ -2335,7 +2488,11 @@
   // 6. Single-Shot Deterministic Back Router (Called by MainActivity on BACK)
   // ---------------------------------------------------------------------------
   window.__fourplayOnBack = function () {
-    // 0. Reminder / Auto-Switch modal or active alert banner
+    // 0. Diagnostics modal, Reminder modal, or active alert banner
+    if (diagModalOpen) {
+      closeDiagModal();
+      return;
+    }
     if (remModalProg) {
       closeReminderModal();
       return;
@@ -2398,9 +2555,7 @@
         return;
       }
       if (epgPipActive) {
-        restorePipVideo();
-        hideEpg();
-        dispatchSingleEscape(90);
+        exitEpgPipToSidebar();
         return;
       }
       if (epgForceModal) {
@@ -2433,7 +2588,12 @@
       if (e.__fpSynthetic) return;
       var kc = e.keyCode || e.which;
 
-      // Priority 0: Reminder / Auto-Switch Modal or Active Alert Toast
+      // Priority 0: Diagnostics Modal, Reminder / Auto-Switch Modal, or Active Alert Toast
+      if (diagModalOpen) {
+        swallowEvent(e);
+        if (kc === 27 || kc === 8 || kc === 13) closeDiagModal();
+        return;
+      }
       if (remModalProg) {
         if (kc === 38) {
           swallowEvent(e);
@@ -2852,14 +3012,15 @@
     }
 
     if (!epgForceModal) {
-      var wantEpg = !epgClassicMode && isOnLiveTvRoute();
+      var menuNow = isMainMenuOpen();
+      var suppressed = Date.now() < suppressAutoEpgUntil && !menuNow;
+      var wantEpg = !epgClassicMode && isOnLiveTvRoute() && !suppressed;
       var currentlyVisible = isEpgVisible();
       if (wantEpg && !currentlyVisible) {
         showEpg(false);
       } else if (!wantEpg && currentlyVisible) {
         hideEpg();
       } else if (wantEpg && currentlyVisible) {
-        var menuNow = isMainMenuOpen();
         if (menuNow && Date.now() < justExitedLivePlayerUntil) {
           dispatchSyntheticArrowRight();
         } else if (menuNow !== prevMenuOpen) {
@@ -2901,6 +3062,6 @@
     }
   }, 30000);
 
-  console.log("[FourPlay] v1.0.0 TV Runtime Suite initialized");
+  console.log("[FourPlay] v1.1.0 TV Runtime Suite initialized");
   pollAppState();
 })();

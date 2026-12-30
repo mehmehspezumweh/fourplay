@@ -54,7 +54,7 @@ import java.util.regex.Pattern;
  */
 public final class MainActivity extends Activity {
 
-    public static final String APP_VERSION = "1.0.0";
+    public static final String APP_VERSION = "1.1.0";
     private static final String GITHUB_LATEST_RELEASE_URL =
             "https://api.github.com/repos/mehmehspezumweh/fourplay/releases/latest";
 
@@ -345,7 +345,13 @@ public final class MainActivity extends Activity {
     }
 
     public void closeFromWebApp() {
-        runOnUiThread(this::finish);
+        runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                finishAndRemoveTask();
+            } else {
+                finish();
+            }
+        });
     }
 
     private void openInAppEpgGuide() {
@@ -656,6 +662,18 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void reloadApp() {
             loadActiveEndpoint();
+        }
+
+        @JavascriptInterface
+        public String getDeviceInfoJson() {
+            String model = Build.MODEL != null ? Build.MODEL.replace("\"", "") : "Android TV";
+            String mfg = Build.MANUFACTURER != null ? Build.MANUFACTURER.replace("\"", "") : "";
+            String rel = Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE.replace("\"", "") : "";
+            return "{\"manufacturer\":\"" + mfg
+                    + "\",\"model\":\"" + model
+                    + "\",\"android\":\"" + rel
+                    + "\",\"sdk\":" + Build.VERSION.SDK_INT
+                    + ",\"version\":\"" + APP_VERSION + "\"}";
         }
 
         @JavascriptInterface
