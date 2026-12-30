@@ -60,7 +60,7 @@ import java.util.regex.Pattern;
  */
 public final class MainActivity extends Activity {
 
-    public static final String APP_VERSION = "1.3.0";
+    public static final String APP_VERSION = "1.3.1";
     private static final String GITHUB_LATEST_RELEASE_URL =
             "https://api.github.com/repos/mehmehspezumweh/fourplay/releases/latest";
 

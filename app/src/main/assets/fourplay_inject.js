@@ -38,7 +38,7 @@
     diagEvents.push("[" + ts + "] " + s);
     if (diagEvents.length > MAX_DIAG_EVENTS) diagEvents.shift();
   }
-  logDiag("FourPlay v1.3.0 init");
+  logDiag("FourPlay v1.3.1 init");
 
   window.addEventListener("error", function (ev) {
     if (ev && ev.message) logDiag("JS err: " + ev.message);
@@ -193,25 +193,27 @@
     "  margin-top: 22px; font-size: 16px; color: #737373;",
     "}",
 
-    /* App Information key-value table & action bar */
-    ".fp-info-table {",
-    "  border-top: 1px solid rgba(255,255,255,0.14); border-bottom: 1px solid rgba(255,255,255,0.14);",
+    /* App Information unified with Channel 4's native System Information screen */
+    "#fp-settings-pane.fp-appinfo-mode #fp-settings-box {",
+    "  margin-top: 230px; max-width: 1030px; flex: 1; justify-content: space-between;",
     "}",
-    ".fp-info-row {",
-    "  display: flex; align-items: center; justify-content: space-between;",
-    "  padding: 13px 16px; border-bottom: 1px solid rgba(255,255,255,0.09); font-size: 21px;",
+    ".fp-info-grid {",
+    "  display: grid; grid-template-columns: 310px 28px 1fr; row-gap: 10px;",
+    "  font-size: 24px; line-height: 1.4;",
     "}",
-    ".fp-info-row:last-child { border-bottom: none; }",
-    ".fp-info-k { color: #9CA3AF; font-weight: 400; }",
-    ".fp-info-v { color: #FFFFFF; font-weight: 600; font-variant-numeric: tabular-nums; }",
-    ".fp-info-v.fp-info-lime { color: #98F470; }",
-    ".fp-info-actions { display: flex; gap: 16px; margin-top: 24px; }",
+    ".fp-info-k { color: #FFFFFF; font-weight: 500; }",
+    ".fp-info-c { color: #A3A3A3; text-align: center; }",
+    ".fp-info-v { color: #D4D4D4; font-weight: 400; font-variant-numeric: tabular-nums; }",
+    ".fp-info-v.fp-info-lime { color: #98F470; font-weight: 600; }",
+    ".fp-info-actions {",
+    "  display: flex; justify-content: flex-end; gap: 20px; margin-top: 40px; padding-bottom: 24px;",
+    "}",
     ".fp-info-btn {",
-    "  padding: 14px 28px; font-size: 21px; font-weight: 600;",
-    "  background: rgba(255,255,255,0.1); color: #FFFFFF;",
+    "  padding: 18px 34px; font-size: 25px; font-weight: 500;",
+    "  background: #3D3D3D; color: #FFFFFF;",
     "}",
     ".fp-info-btn.fp-set-focused {",
-    "  background: #98F470 !important; color: #000000 !important; font-weight: 800;",
+    "  background: #98F470 !important; color: #000000 !important; font-weight: 700;",
     "}",
 
     /* Main Left-Hand Sidebar Update Entry + Seamless Update Modal */
@@ -1607,7 +1609,7 @@
       useFallbackEndpoint: false,
       startOnEpg: false,
       preferSubtitles: false,
-      version: "1.3.0",
+      version: "1.3.1",
       latestVersion: "",
       latestNotes: "",
       updateAvailable: false
@@ -1715,7 +1717,7 @@
         }
       },
       {
-        label: "Diagnostics & QR Report",
+        label: "Diagnostics & Report Issue",
         run: function () { openDiagModal(); }
       }
     ];
@@ -2015,6 +2017,7 @@
     }
 
     var isAppInfo = (fpSettingsMode === "appinfo-nav" || fpSettingsMode === "appinfo-panel");
+    settingsPaneEl.classList.toggle("fp-appinfo-mode", isAppInfo);
     var bcTitle = document.getElementById("fp-settings-bc-title");
     if (bcTitle) bcTitle.textContent = isAppInfo ? "App Information" : "FourPlay Options";
     var rowsEl = document.getElementById("fp-settings-rows");
@@ -2022,7 +2025,7 @@
 
     if (isAppInfo) {
       var st = getNativeSettingsState();
-      var dev = { manufacturer: "", model: "Android TV", android: "?", sdk: "?", version: st.version || "1.3.0" };
+      var dev = { manufacturer: "", model: "Android TV", android: "?", sdk: "?", version: st.version || "1.3.1" };
       try {
         if (window.FourPlayBridge && window.FourPlayBridge.getDeviceInfoJson) {
           dev = JSON.parse(window.FourPlayBridge.getDeviceInfoJson());
@@ -2035,38 +2038,36 @@
         (st.updateAvailable && st.latestVersion ? "Update v" + st.latestVersion + " available" : "Up to date");
       var rows = [
         ["Application", "FourPlay for Android TV", false],
-        ["App Version", dev.version || "1.3.0", false],
+        ["App Version", "v" + (dev.version || "1.3.1"), false],
         ["Update Status", updStatus, true],
         ["Active Endpoint", st.useFallbackEndpoint ? "YouView Big Screen" : "Google TV Big Screen", false],
+        ["Live TV Guide", epgClassicMode ? "Classic Cards" : "EPG Grid (5 Channels)", false],
         ["Device", devName, false],
         ["Operating System", "Android " + dev.android + " (API " + dev.sdk + ")", false],
         ["WebView Engine", wvVer, false],
-        ["Viewport Resolution", window.innerWidth + " × " + window.innerHeight, false],
-        ["Project Repository", "github.com/mehmehspezumweh/fourplay", false]
+        ["Viewport", window.innerWidth + " x " + window.innerHeight, false],
+        ["Repository", "github.com/mehmehspezumweh/fourplay", false]
       ];
       var actions = getAppInfoActions();
       if (appInfoBtnIdx >= actions.length) appInfoBtnIdx = 0;
-      var tableHtml = ["<div class='fp-info-table'>"];
+      var gridHtml = ["<div class='fp-info-grid'>"];
       for (var r = 0; r < rows.length; r++) {
-        tableHtml.push(
-          "<div class='fp-info-row'>" +
-            "<span class='fp-info-k'>" + escapeHtml(rows[r][0]) + "</span>" +
-            "<span class='fp-info-v" + (rows[r][2] ? " fp-info-lime" : "") + "'>" + escapeHtml(rows[r][1]) + "</span>" +
-          "</div>"
+        gridHtml.push(
+          "<div class='fp-info-k'>" + escapeHtml(rows[r][0]) + "</div>" +
+          "<div class='fp-info-c'>:</div>" +
+          "<div class='fp-info-v" + (rows[r][2] ? " fp-info-lime" : "") + "'>" + escapeHtml(rows[r][1]) + "</div>"
         );
       }
-      tableHtml.push("</div><div class='fp-info-actions'>");
+      gridHtml.push("</div><div class='fp-info-actions'>");
       for (var a = 0; a < actions.length; a++) {
         var aCls = "fp-info-btn" + (fpSettingsMode === "appinfo-panel" && a === appInfoBtnIdx ? " fp-set-focused" : "");
-        tableHtml.push("<div class='" + aCls + "'>" + escapeHtml(actions[a].label) + "</div>");
+        gridHtml.push("<div class='" + aCls + "'>" + escapeHtml(actions[a].label) + "</div>");
       }
-      tableHtml.push("</div>");
+      gridHtml.push("</div>");
       rowsEl.style.borderTop = "none";
       rowsEl.style.borderBottom = "none";
-      rowsEl.innerHTML = tableHtml.join("");
-      footEl.textContent = fpSettingsMode === "appinfo-panel"
-        ? "OK to select  ·  LEFT or BACK to return to Settings menu"
-        : "Press OK or RIGHT to check for updates or view diagnostics";
+      rowsEl.innerHTML = gridHtml.join("");
+      footEl.textContent = "";
       return;
     }
 
@@ -3710,6 +3711,6 @@
     }
   }, 30000);
 
-  console.log("[FourPlay] v1.3.0 TV Runtime Suite initialized");
+  console.log("[FourPlay] v1.3.1 TV Runtime Suite initialized");
   pollAppState();
 })();
