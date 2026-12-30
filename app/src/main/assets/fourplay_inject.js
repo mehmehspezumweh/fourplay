@@ -35,7 +35,7 @@
     diagEvents.push("[" + ts + "] " + msg);
     if (diagEvents.length > 40) diagEvents.shift();
   }
-  logDiag("FourPlay v1.1.0 init");
+  logDiag("FourPlay v1.2.0 init");
 
   // ---------------------------------------------------------------------------
   // 1. Native Exit Bridge & Styles
@@ -495,8 +495,13 @@
     "#fp-diag-head { display: flex; align-items: center; justify-content: space-between; }",
     "#fp-diag-title { font-size: 26px; font-weight: 800; color: #FFFFFF; }",
     "#fp-diag-sub { font-size: 16px; color: #98F470; font-weight: 700; }",
-    "#fp-diag-meta { font-size: 16px; color: #CBD5E1; background: #141E33; padding: 12px 16px; border-radius: 8px; font-family: monospace; line-height: 1.5; }",
-    "#fp-diag-log { font-size: 14px; color: #94A3B8; background: #070B14; padding: 14px 16px; border-radius: 8px; font-family: monospace; line-height: 1.45; max-height: 290px; overflow: hidden; white-space: pre-wrap; }",
+    "#fp-diag-body { display: flex; gap: 24px; align-items: flex-start; }",
+    "#fp-diag-left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }",
+    "#fp-diag-qr-wrap { width: 224px; min-width: 224px; background: #FFFFFF; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; }",
+    "#fp-diag-qr { width: 200px; height: 200px; display: block; }",
+    "#fp-diag-qr-cap { font-size: 13px; font-weight: 800; color: #070B14; text-align: center; }",
+    "#fp-diag-meta { font-size: 15px; color: #CBD5E1; background: #141E33; padding: 12px 16px; border-radius: 8px; font-family: monospace; line-height: 1.5; }",
+    "#fp-diag-log { font-size: 14px; color: #94A3B8; background: #070B14; padding: 14px 16px; border-radius: 8px; font-family: monospace; line-height: 1.45; max-height: 240px; overflow: hidden; white-space: pre-wrap; }",
     "#fp-diag-foot { font-size: 15px; color: #94A3B8; display: flex; justify-content: space-between; }"
   ].join("\n");
 
@@ -1489,7 +1494,19 @@
 
   function getSettingsItems() {
     var st = getNativeSettingsState();
-    return [
+    var items = [];
+    if (st.updateAvailable && st.latestVersion) {
+      items.push({
+        label: "Install Update (v" + st.latestVersion + ")",
+        value: "Download & Install",
+        run: function () {
+          if (window.FourPlayBridge && window.FourPlayBridge.downloadAndInstallUpdate) {
+            window.FourPlayBridge.downloadAndInstallUpdate();
+          }
+        }
+      });
+    }
+    items.push(
       {
         label: "Live TV Guide Style",
         value: epgClassicMode ? "Classic Cards" : "EPG Grid",
@@ -1545,7 +1562,8 @@
           }
         }
       }
-    ];
+    );
+    return items;
   }
 
   var diagModalEl = null;
@@ -1562,14 +1580,22 @@
         "    <span id='fp-diag-title'>FourPlay Diagnostics</span>",
         "    <span id='fp-diag-sub'>github.com/mehmehspezumweh/fourplay/issues</span>",
         "  </div>",
-        "  <div id='fp-diag-meta'></div>",
-        "  <div id='fp-diag-log'></div>",
-        "  <div id='fp-diag-foot'><span>Snap a photo of this screen when reporting an issue</span><span>Press BACK to close</span></div>",
+        "  <div id='fp-diag-body'>",
+        "    <div id='fp-diag-left'>",
+        "      <div id='fp-diag-meta'></div>",
+        "      <div id='fp-diag-log'></div>",
+        "    </div>",
+        "    <div id='fp-diag-qr-wrap'>",
+        "      <img id='fp-diag-qr' alt='Scan to report issue on GitHub' />",
+        "      <div id='fp-diag-qr-cap'>Scan to open a pre-filled GitHub Issue</div>",
+        "    </div>",
+        "  </div>",
+        "  <div id='fp-diag-foot'><span>Scan QR with your phone to submit logs to GitHub</span><span>Press BACK to close</span></div>",
         "</div>"
       ].join("");
       document.body.appendChild(diagModalEl);
     }
-    var dev = { manufacturer: "", model: "Android TV", android: "?", sdk: "?", version: "1.1.0" };
+    var dev = { manufacturer: "", model: "Android TV", android: "?", sdk: "?", version: "1.2.0" };
     try {
       if (window.FourPlayBridge && window.FourPlayBridge.getDeviceInfoJson) {
         dev = JSON.parse(window.FourPlayBridge.getDeviceInfoJson());
@@ -1579,15 +1605,37 @@
     var wvVer = uaMatch ? uaMatch[1] : "unknown";
     var hist = getReactRouterHistory();
     var route = (hist && hist.location && hist.location.pathname) || window.location.hash || "/";
+    var deviceLabel = (dev.manufacturer ? dev.manufacturer + " " : "") + dev.model;
+    var recentLog = diagEvents.slice(-10).join("\n") || "(no events recorded yet)";
     document.getElementById("fp-diag-meta").textContent =
-      "App: FourPlay v" + (dev.version || "1.1.0") +
-      "  |  Device: " + (dev.manufacturer ? dev.manufacturer + " " : "") + dev.model +
+      "App: FourPlay v" + (dev.version || "1.2.0") +
+      "  |  Device: " + deviceLabel +
       "  |  Android " + dev.android + " (API " + dev.sdk + ")\n" +
       "WebView Chrome/" + wvVer +
       "  |  Viewport: " + window.innerWidth + "x" + window.innerHeight +
       "  |  Route: " + route;
-    document.getElementById("fp-diag-log").textContent =
-      diagEvents.slice(-14).join("\n") || "(no events recorded yet)";
+    document.getElementById("fp-diag-log").textContent = recentLog;
+
+    var issueTitle = "Bug report (" + deviceLabel + ", v" + (dev.version || "1.2.0") + ")";
+    var issueBody =
+      "### What happened?\n(Describe the issue here)\n\n" +
+      "### Diagnostics\n" +
+      "- App: FourPlay v" + (dev.version || "1.2.0") + "\n" +
+      "- Device: " + deviceLabel + " (Android " + dev.android + ", API " + dev.sdk + ")\n" +
+      "- WebView: Chrome/" + wvVer + " (" + window.innerWidth + "x" + window.innerHeight + ")\n" +
+      "- Route: `" + route + "`\n\n" +
+      "```text\n" + recentLog + "\n```";
+    var issueUrl =
+      "https://github.com/mehmehspezumweh/fourplay/issues/new?title=" +
+      encodeURIComponent(issueTitle) +
+      "&body=" +
+      encodeURIComponent(issueBody);
+    var qrWrap = document.getElementById("fp-diag-qr-wrap");
+    var qrImg = document.getElementById("fp-diag-qr");
+    qrWrap.style.display = "flex";
+    qrImg.onerror = function () { qrWrap.style.display = "none"; };
+    qrImg.src = "https://quickchart.io/qr?size=220&margin=2&text=" + encodeURIComponent(issueUrl);
+
     diagModalOpen = true;
     diagModalEl.classList.add("fp-diag-visible");
   }
@@ -3062,6 +3110,6 @@
     }
   }, 30000);
 
-  console.log("[FourPlay] v1.1.0 TV Runtime Suite initialized");
+  console.log("[FourPlay] v1.2.0 TV Runtime Suite initialized");
   pollAppState();
 })();

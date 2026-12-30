@@ -3,7 +3,10 @@ package org.fourplay.android;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -37,6 +40,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -54,7 +60,7 @@ import java.util.regex.Pattern;
  */
 public final class MainActivity extends Activity {
 
-    public static final String APP_VERSION = "1.1.0";
+    public static final String APP_VERSION = "1.2.0";
     private static final String GITHUB_LATEST_RELEASE_URL =
             "https://api.github.com/repos/mehmehspezumweh/fourplay/releases/latest";
 
@@ -75,7 +81,9 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
 
     private volatile String latestReleaseVersion = "";
+    private volatile String latestReleaseApkUrl = "";
     private volatile boolean updateAvailable = false;
+    private volatile boolean updateDownloading = false;
 
     private FrameLayout rootLayout;
     private WebView webView;
@@ -394,12 +402,19 @@ public final class MainActivity extends Activity {
                         sb.append(line);
                     }
                 }
+                String body = sb.toString();
                 Matcher m = Pattern.compile("\"tag_name\"\\s*:\\s*\"v?([0-9]+\\.[0-9]+\\.[0-9]+)\"")
-                        .matcher(sb.toString());
+                        .matcher(body);
                 if (m.find()) {
                     String remoteVer = m.group(1);
                     if (remoteVer != null && isNewerVersion(remoteVer, APP_VERSION)) {
                         latestReleaseVersion = remoteVer;
+                        Matcher apkMatcher = Pattern.compile(
+                                "\"browser_download_url\"\\s*:\\s*\"(https://[^\"]+\\.apk)\"")
+                                .matcher(body);
+                        if (apkMatcher.find()) {
+                            latestReleaseApkUrl = apkMatcher.group(1);
+                        }
                         updateAvailable = true;
                     }
                 }
@@ -434,6 +449,127 @@ public final class MainActivity extends Activity {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    private void startUpdateDownloadAndInstall() {
+        final String apkUrl = latestReleaseApkUrl;
+        final String ver = latestReleaseVersion;
+        if (apkUrl == null || apkUrl.isEmpty()) {
+            runOnUiThread(() -> Toast.makeText(
+                    MainActivity.this,
+                    "No update APK found yet",
+                    Toast.LENGTH_SHORT).show());
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !getPackageManager().canRequestPackageInstalls()) {
+            runOnUiThread(() -> {
+                Toast.makeText(
+                        MainActivity.this,
+                        "Allow FourPlay to install updates, then click Install Update again",
+                        Toast.LENGTH_LONG).show();
+                try {
+                    Intent perm = new Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName()));
+                    perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(perm);
+                } catch (Exception ignored) {
+                }
+            });
+            return;
+        }
+        if (updateDownloading) {
+            runOnUiThread(() -> Toast.makeText(
+                    MainActivity.this,
+                    "Update download already in progress…",
+                    Toast.LENGTH_SHORT).show());
+            return;
+        }
+        updateDownloading = true;
+        runOnUiThread(() -> Toast.makeText(
+                MainActivity.this,
+                "Downloading FourPlay v" + ver + "…",
+                Toast.LENGTH_SHORT).show());
+
+        Thread t = new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                String currentUrl = apkUrl;
+                for (int hops = 0; hops < 5; hops++) {
+                    URL url = new URL(currentUrl);
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(20000);
+                    conn.setRequestProperty("User-Agent", "FourPlay/" + APP_VERSION);
+                    int code = conn.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        conn = null;
+                        if (loc == null || loc.isEmpty()) {
+                            throw new IllegalStateException("Empty redirect");
+                        }
+                        currentUrl = loc;
+                        continue;
+                    }
+                    if (code != 200) {
+                        throw new IllegalStateException("HTTP " + code);
+                    }
+                    break;
+                }
+                if (conn == null) {
+                    throw new IllegalStateException("Too many redirects");
+                }
+                File outFile = ApkFileProvider.getUpdateFile(MainActivity.this);
+                File tmpFile = new File(outFile.getParentFile(), "FourPlay-update.tmp");
+                try (InputStream in = conn.getInputStream();
+                     FileOutputStream out = new FileOutputStream(tmpFile)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                    }
+                }
+                if (outFile.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    outFile.delete();
+                }
+                if (!tmpFile.renameTo(outFile)) {
+                    throw new IllegalStateException("Could not save APK");
+                }
+                runOnUiThread(() -> {
+                    try {
+                        Intent install = new Intent(Intent.ACTION_VIEW);
+                        install.setDataAndType(
+                                ApkFileProvider.UPDATE_URI,
+                                "application/vnd.android.package-archive");
+                        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(install);
+                    } catch (Exception e) {
+                        Toast.makeText(
+                                MainActivity.this,
+                                "Could not launch installer: " + e.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (Exception e) {
+                final String msg = e.getMessage() != null ? e.getMessage() : "download error";
+                runOnUiThread(() -> Toast.makeText(
+                        MainActivity.this,
+                        "Update download failed (" + msg + ")",
+                        Toast.LENGTH_LONG).show());
+            } finally {
+                if (conn != null) {
+                    conn.disconnect();
+                }
+                updateDownloading = false;
+            }
+        }, "FourPlay-UpdateDownload");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void toggleFallbackEndpoint() {
@@ -674,6 +810,11 @@ public final class MainActivity extends Activity {
                     + "\",\"android\":\"" + rel
                     + "\",\"sdk\":" + Build.VERSION.SDK_INT
                     + ",\"version\":\"" + APP_VERSION + "\"}";
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallUpdate() {
+            startUpdateDownloadAndInstall();
         }
 
         @JavascriptInterface
