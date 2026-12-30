@@ -137,6 +137,7 @@ public final class EpgDataFetcher {
 
             int status = conn.getResponseCode();
             if (status < 200 || status >= 300) {
+                MainActivity.recordNativeDiag("EPG HTTP " + status);
                 return null;
             }
 
@@ -156,10 +157,12 @@ public final class EpgDataFetcher {
             String html = buffer.toString("UTF-8");
             String json = extractInitialDataObject(html);
             if (json == null) {
+                MainActivity.recordNativeDiag("EPG initialData missing");
                 return null;
             }
             return json.getBytes(StandardCharsets.UTF_8);
         } catch (Exception e) {
+            MainActivity.recordNativeDiag("EPG fetch err: " + e.getClass().getSimpleName());
             return null;
         } finally {
             if (conn != null) {

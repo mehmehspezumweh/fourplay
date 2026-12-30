@@ -60,7 +60,7 @@ import java.util.regex.Pattern;
  */
 public final class MainActivity extends Activity {
 
-    public static final String APP_VERSION = "1.2.0";
+    public static final String APP_VERSION = "1.3.0";
     private static final String GITHUB_LATEST_RELEASE_URL =
             "https://api.github.com/repos/mehmehspezumweh/fourplay/releases/latest";
 
@@ -82,8 +82,45 @@ public final class MainActivity extends Activity {
 
     private volatile String latestReleaseVersion = "";
     private volatile String latestReleaseApkUrl = "";
+    private volatile String latestReleaseNotes = "";
     private volatile boolean updateAvailable = false;
     private volatile boolean updateDownloading = false;
+
+    // Strictly bounded in-memory native diagnostics ring buffer (max 20 entries, zero disk I/O)
+    private static final int MAX_NATIVE_DIAG = 20;
+    private static final java.util.ArrayDeque<String> NATIVE_DIAG = new java.util.ArrayDeque<>(MAX_NATIVE_DIAG);
+
+    public static void recordNativeDiag(String msg) {
+        if (msg == null) return;
+        String clean = msg.replace('\n', ' ').replace('\r', ' ').trim();
+        if (clean.length() > 110) clean = clean.substring(0, 110);
+        java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.UK);
+        String entry = "[" + fmt.format(new java.util.Date()) + "] [Native] " + clean;
+        synchronized (NATIVE_DIAG) {
+            if (NATIVE_DIAG.size() >= MAX_NATIVE_DIAG) {
+                NATIVE_DIAG.removeFirst();
+            }
+            NATIVE_DIAG.addLast(entry);
+        }
+    }
+
+    private static String jsonEscape(String s) {
+        if (s == null) return "";
+        StringBuilder sb = new StringBuilder(s.length() + 16);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"': sb.append("\\\""); break;
+                case '\\': sb.append("\\\\"); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': break;
+                case '\t': sb.append(" "); break;
+                default:
+                    if (c >= 32) sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
 
     private FrameLayout rootLayout;
     private WebView webView;
@@ -381,6 +418,10 @@ public final class MainActivity extends Activity {
     }
 
     private void checkForUpdatesAsync() {
+        checkForUpdatesAsync(false);
+    }
+
+    private void checkForUpdatesAsync(final boolean notifyJs) {
         Thread t = new Thread(() -> {
             HttpURLConnection conn = null;
             try {
@@ -391,7 +432,9 @@ public final class MainActivity extends Activity {
                 conn.setReadTimeout(5000);
                 conn.setRequestProperty("Accept", "application/vnd.github+json");
                 conn.setRequestProperty("User-Agent", "FourPlay/" + APP_VERSION);
-                if (conn.getResponseCode() != 200) {
+                int code = conn.getResponseCode();
+                if (code != 200) {
+                    recordNativeDiag("Update check HTTP " + code);
                     return;
                 }
                 StringBuilder sb = new StringBuilder();
@@ -415,13 +458,40 @@ public final class MainActivity extends Activity {
                         if (apkMatcher.find()) {
                             latestReleaseApkUrl = apkMatcher.group(1);
                         }
+                        Matcher notesMatcher = Pattern.compile(
+                                "\"body\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+                                .matcher(body);
+                        if (notesMatcher.find()) {
+                            String rawNotes = notesMatcher.group(1)
+                                    .replace("\\r\\n", "\n")
+                                    .replace("\\n", "\n")
+                                    .replace("\\\"", "\"")
+                                    .replace("\\\\", "\\");
+                            if (rawNotes.length() > 280) {
+                                rawNotes = rawNotes.substring(0, 280) + "…";
+                            }
+                            latestReleaseNotes = rawNotes;
+                        }
                         updateAvailable = true;
+                        recordNativeDiag("Update available: v" + remoteVer);
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                recordNativeDiag("Update check failed: " + e.getClass().getSimpleName());
             } finally {
                 if (conn != null) {
                     conn.disconnect();
+                }
+                if (notifyJs) {
+                    runOnUiThread(() -> {
+                        if (webView != null) {
+                            webView.evaluateJavascript(
+                                    "if(window.__fourplayOnUpdateCheck){window.__fourplayOnUpdateCheck("
+                                            + updateAvailable + ",\""
+                                            + jsonEscape(latestReleaseVersion) + "\");}",
+                                    null);
+                        }
+                    });
                 }
             }
         }, "FourPlay-UpdateCheck");
@@ -451,23 +521,31 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void notifyUpdateProgress(
+            final String state, final int percent, final long loaded, final long total, final String msg) {
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(
+                        "if(window.__fourplayOnUpdateProgress){window.__fourplayOnUpdateProgress(\""
+                                + jsonEscape(state) + "\"," + percent + "," + loaded + "," + total
+                                + ",\"" + jsonEscape(msg) + "\");}",
+                        null);
+            }
+        });
+    }
+
     private void startUpdateDownloadAndInstall() {
         final String apkUrl = latestReleaseApkUrl;
         final String ver = latestReleaseVersion;
         if (apkUrl == null || apkUrl.isEmpty()) {
-            runOnUiThread(() -> Toast.makeText(
-                    MainActivity.this,
-                    "No update APK found yet",
-                    Toast.LENGTH_SHORT).show());
+            notifyUpdateProgress("error", 0, 0, 0, "No update APK found yet");
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !getPackageManager().canRequestPackageInstalls()) {
+            notifyUpdateProgress("permission", 0, 0, 0,
+                    "Allow FourPlay to install updates, then select Install Now again");
             runOnUiThread(() -> {
-                Toast.makeText(
-                        MainActivity.this,
-                        "Allow FourPlay to install updates, then click Install Update again",
-                        Toast.LENGTH_LONG).show();
                 try {
                     Intent perm = new Intent(
                             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -480,17 +558,11 @@ public final class MainActivity extends Activity {
             return;
         }
         if (updateDownloading) {
-            runOnUiThread(() -> Toast.makeText(
-                    MainActivity.this,
-                    "Update download already in progress…",
-                    Toast.LENGTH_SHORT).show());
             return;
         }
         updateDownloading = true;
-        runOnUiThread(() -> Toast.makeText(
-                MainActivity.this,
-                "Downloading FourPlay v" + ver + "…",
-                Toast.LENGTH_SHORT).show());
+        recordNativeDiag("Downloading update v" + ver);
+        notifyUpdateProgress("downloading", 0, 0, 0, "Connecting…");
 
         Thread t = new Thread(() -> {
             HttpURLConnection conn = null;
@@ -522,6 +594,9 @@ public final class MainActivity extends Activity {
                 if (conn == null) {
                     throw new IllegalStateException("Too many redirects");
                 }
+                long totalBytes = conn.getContentLengthLong();
+                long loadedBytes = 0L;
+                long lastNotifyMs = 0L;
                 File outFile = ApkFileProvider.getUpdateFile(MainActivity.this);
                 File tmpFile = new File(outFile.getParentFile(), "FourPlay-update.tmp");
                 try (InputStream in = conn.getInputStream();
@@ -530,6 +605,15 @@ public final class MainActivity extends Activity {
                     int n;
                     while ((n = in.read(buf)) != -1) {
                         out.write(buf, 0, n);
+                        loadedBytes += n;
+                        long now = SystemClock.uptimeMillis();
+                        if (now - lastNotifyMs >= 120L) {
+                            lastNotifyMs = now;
+                            int pct = (totalBytes > 0)
+                                    ? (int) Math.min(99L, (loadedBytes * 100L) / totalBytes)
+                                    : 50;
+                            notifyUpdateProgress("downloading", pct, loadedBytes, totalBytes, "");
+                        }
                     }
                 }
                 if (outFile.exists()) {
@@ -539,6 +623,9 @@ public final class MainActivity extends Activity {
                 if (!tmpFile.renameTo(outFile)) {
                     throw new IllegalStateException("Could not save APK");
                 }
+                notifyUpdateProgress("installing", 100, loadedBytes, Math.max(totalBytes, loadedBytes),
+                        "Launching Android installer…");
+                recordNativeDiag("Update APK ready (" + loadedBytes + "B)");
                 runOnUiThread(() -> {
                     try {
                         Intent install = new Intent(Intent.ACTION_VIEW);
@@ -549,18 +636,15 @@ public final class MainActivity extends Activity {
                                 | Intent.FLAG_ACTIVITY_NEW_TASK);
                         startActivity(install);
                     } catch (Exception e) {
-                        Toast.makeText(
-                                MainActivity.this,
-                                "Could not launch installer: " + e.getMessage(),
-                                Toast.LENGTH_LONG).show();
+                        recordNativeDiag("Installer launch error: " + e.getMessage());
+                        notifyUpdateProgress("error", 0, 0, 0,
+                                "Could not launch installer: " + e.getMessage());
                     }
                 });
             } catch (Exception e) {
                 final String msg = e.getMessage() != null ? e.getMessage() : "download error";
-                runOnUiThread(() -> Toast.makeText(
-                        MainActivity.this,
-                        "Update download failed (" + msg + ")",
-                        Toast.LENGTH_LONG).show());
+                recordNativeDiag("Update download failed: " + msg);
+                notifyUpdateProgress("error", 0, 0, 0, "Download failed (" + msg + ")");
             } finally {
                 if (conn != null) {
                     conn.disconnect();
@@ -763,12 +847,34 @@ public final class MainActivity extends Activity {
             boolean startOnEpg = prefs.getBoolean(KEY_START_ON_EPG, false);
             boolean preferSubs = prefs.getBoolean(KEY_PREFER_SUBTITLES, false);
             String latest = latestReleaseVersion != null ? latestReleaseVersion : "";
+            String notes = latestReleaseNotes != null ? latestReleaseNotes : "";
             return "{\"useFallbackEndpoint\":" + fallback
                     + ",\"startOnEpg\":" + startOnEpg
                     + ",\"preferSubtitles\":" + preferSubs
                     + ",\"version\":\"" + APP_VERSION + "\""
-                    + ",\"latestVersion\":\"" + latest + "\""
+                    + ",\"latestVersion\":\"" + jsonEscape(latest) + "\""
+                    + ",\"latestNotes\":\"" + jsonEscape(notes) + "\""
                     + ",\"updateAvailable\":" + updateAvailable + "}";
+        }
+
+        @JavascriptInterface
+        public String getNativeLogsJson() {
+            StringBuilder sb = new StringBuilder("[");
+            synchronized (NATIVE_DIAG) {
+                boolean first = true;
+                for (String s : NATIVE_DIAG) {
+                    if (!first) sb.append(',');
+                    first = false;
+                    sb.append('"').append(jsonEscape(s)).append('"');
+                }
+            }
+            sb.append(']');
+            return sb.toString();
+        }
+
+        @JavascriptInterface
+        public void checkForUpdatesNow() {
+            checkForUpdatesAsync(true);
         }
 
         @JavascriptInterface

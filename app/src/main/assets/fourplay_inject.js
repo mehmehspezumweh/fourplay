@@ -23,19 +23,43 @@
   window.__fourplayInitialized = true;
 
   // ---------------------------------------------------------------------------
-  // 0. Lightweight In-Memory Diagnostics Ring Buffer (Zero Personal Data)
+  // 0. Bounded In-Memory Diagnostics Ring Buffer (Zero Disk I/O, Zero Personal Data)
   // ---------------------------------------------------------------------------
+  var MAX_DIAG_EVENTS = 40;
   var diagEvents = [];
   function logDiag(msg) {
+    var s = String(msg || "").replace(/[\r\n]+/g, " ").trim();
+    if (s.length > 115) s = s.slice(0, 115);
     var d = new Date();
     var ts =
       String(d.getHours()).padStart(2, "0") + ":" +
       String(d.getMinutes()).padStart(2, "0") + ":" +
       String(d.getSeconds()).padStart(2, "0");
-    diagEvents.push("[" + ts + "] " + msg);
-    if (diagEvents.length > 40) diagEvents.shift();
+    diagEvents.push("[" + ts + "] " + s);
+    if (diagEvents.length > MAX_DIAG_EVENTS) diagEvents.shift();
   }
-  logDiag("FourPlay v1.2.0 init");
+  logDiag("FourPlay v1.3.0 init");
+
+  window.addEventListener("error", function (ev) {
+    if (ev && ev.message) logDiag("JS err: " + ev.message);
+  });
+  window.addEventListener("unhandledrejection", function (ev) {
+    var r = ev && ev.reason;
+    logDiag("Promise rej: " + (r && r.message ? r.message : String(r || "unknown")));
+  });
+  (function () {
+    var origErr = console.error;
+    console.error = function () {
+      try {
+        var parts = [];
+        for (var i = 0; i < Math.min(arguments.length, 3); i++) {
+          parts.push(String(arguments[i]));
+        }
+        logDiag("console.error: " + parts.join(" "));
+      } catch (e) {}
+      if (origErr) return origErr.apply(console, arguments);
+    };
+  })();
 
   // ---------------------------------------------------------------------------
   // 1. Native Exit Bridge & Styles
@@ -54,7 +78,8 @@
     "}",
     "* { -webkit-tap-highlight-color: transparent !important; outline: none; }",
 
-    /* Prevent Channel 4's underlying Live TV Now/Next cards from ever bleeding through */
+    /* Prevent Channel 4's underlying Live TV Now/Next cards from ever flashing when EPG Grid mode is active */
+    "body:not(.fp-epg-classic) [data-test-id='view-live-tv'],",
     "body.fp-epg-active [data-test-id='view-live-tv'] {",
     "  visibility: hidden !important;",
     "  opacity: 0 !important;",
@@ -90,20 +115,24 @@
     "  pointer-events: none !important;",
     "}",
 
-    /* ==================== NATIVE-INTEGRATED FOURPLAYER SETTINGS ==================== */
-    "#fp-settings-nav-item {",
+    /* ==================== NATIVE-INTEGRATED FOURPLAY SETTINGS & APP INFO ==================== */
+    "#fp-settings-nav-item, #fp-appinfo-nav-item {",
     "  height: 69px; box-sizing: border-box; display: flex; align-items: center;",
     "  padding: 0 18px; font-family: sans-serif; font-size: 27px; font-weight: 400;",
     "  color: #E2E8F0; background: transparent; cursor: none; white-space: nowrap;",
     "}",
-    "#fp-settings-nav-item.fp-nav-active {",
+    "#fp-settings-nav-item.fp-nav-active, #fp-appinfo-nav-item.fp-nav-active {",
     "  background: #000000; color: #FFFFFF; font-weight: 700;",
     "}",
-    "#fp-settings-nav-item.fp-nav-focused {",
-    "  background: #98F470 !important; color: #070B14 !important; font-weight: 700 !important;",
+    "#fp-settings-nav-item.fp-nav-focused, #fp-appinfo-nav-item.fp-nav-focused {",
+    "  background: #98F470 !important; color: #000000 !important; font-weight: 700 !important;",
+    "}",
+    ".fp-signout-divider {",
+    "  border-top: 1px solid rgba(255,255,255,0.18) !important;",
+    "  margin-top: 8px !important; padding-top: 8px !important;",
     "}",
 
-    /* When FourPlayer Options tab is selected inside Settings, cleanly suppress native active highlight & header */
+    /* When FourPlay Options or App Info tab is selected inside Settings, suppress native highlight & header */
     "body.fp-settings-tab-open [data-test-id='view-settings-page'] [data-test-id='component-scrollable-list'] [class*='focused'],",
     "body.fp-settings-tab-open [data-test-id='view-settings-page'] [data-test-id='component-scrollable-list'] [class*='active'],",
     "body.fp-settings-tab-open [data-test-id='view-settings-menu'] [class*='focused'],",
@@ -119,12 +148,12 @@
     "#fp-settings-pane {",
     "  position: fixed; top: 0; left: 520px; right: 0; bottom: 0; z-index: 2147482500;",
     "  padding: 120px 96px 60px 64px; box-sizing: border-box;",
-    "  background: #1D1D1D; color: #F1F5F9; font-family: sans-serif;",
-    "  display: none; flex-direction: column; gap: 18px;",
+    "  background: #1D1D1D; color: #FFFFFF; font-family: sans-serif;",
+    "  display: none; flex-direction: column;",
     "}",
     "#fp-settings-pane.fp-pane-visible { display: flex; }",
     "#fp-settings-pane.fp-pane-modal {",
-    "  left: 0; background: rgba(7, 11, 20, 0.94); align-items: center; justify-content: center; padding: 48px;",
+    "  left: 0; background: rgba(12, 12, 12, 0.94); align-items: center; justify-content: center; padding: 48px;",
     "}",
     "#fp-settings-breadcrumb {",
     "  position: fixed; top: 118px; left: 120px; z-index: 2147482600;",
@@ -133,35 +162,108 @@
     "  letter-spacing: -0.5px; pointer-events: none;",
     "}",
     "#fp-settings-pane.fp-pane-modal #fp-settings-breadcrumb { display: none; }",
-    "#fp-settings-breadcrumb span { color: #94A3B8; font-weight: 700; }",
+    "#fp-settings-breadcrumb span { color: #9CA3AF; font-weight: 700; }",
     "#fp-settings-box {",
-    "  width: 100%; max-width: 820px; margin-top: 170px; display: flex; flex-direction: column; gap: 14px;",
+    "  width: 100%; max-width: 860px; margin-top: 150px; display: flex; flex-direction: column;",
     "}",
     "#fp-settings-pane.fp-pane-modal #fp-settings-box {",
-    "  margin-top: 0; background: #0E1525; border: 1px solid rgba(255,255,255,0.14);",
-    "  border-radius: 16px; padding: 34px 38px; box-shadow: 0 24px 64px rgba(0,0,0,0.8);",
+    "  margin-top: 0; background: #1D1D1D; border: 1px solid rgba(255,255,255,0.16);",
+    "  padding: 36px 42px; box-shadow: 0 24px 64px rgba(0,0,0,0.8);",
     "}",
-    "#fp-settings-subtitle {",
-    "  font-size: 19px; color: #94A3B8; margin-bottom: 6px; display: flex;",
-    "  align-items: center; justify-content: space-between;",
-    "}",
-    "#fp-settings-ver-pill {",
-    "  font-size: 14px; font-weight: 800; color: #98F470; background: rgba(152,244,112,0.12);",
-    "  border: 1px solid rgba(152,244,112,0.3); padding: 4px 12px; border-radius: 6px;",
+    "#fp-settings-rows {",
+    "  border-top: 1px solid rgba(255,255,255,0.14); border-bottom: 1px solid rgba(255,255,255,0.14);",
     "}",
     ".fp-set-row {",
-    "  display: flex; align-items: center; justify-content: space-between;",
-    "  padding: 20px 26px; border-radius: 10px; background: #1A1F28;",
-    "  border: 2px solid rgba(255,255,255,0.08); font-size: 23px; font-weight: 600; color: #E2E8F0;",
-    "  transition: transform 0.12s ease, background 0.12s ease;",
+    "  display: flex; align-items: center; justify-content: space-between; gap: 24px;",
+    "  padding: 19px 22px; background: transparent;",
+    "  border-bottom: 1px solid rgba(255,255,255,0.1); color: #F3F4F6;",
     "}",
-    ".fp-set-val { font-size: 20px; font-weight: 800; color: #98F470; }",
+    ".fp-set-row:last-child { border-bottom: none; }",
+    ".fp-set-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }",
+    ".fp-set-label { font-size: 24px; font-weight: 500; color: #FFFFFF; }",
+    ".fp-set-desc { font-size: 16px; color: #9CA3AF; font-weight: 400; }",
+    ".fp-set-val { font-size: 21px; font-weight: 700; color: #D1D5DB; white-space: nowrap; }",
     ".fp-set-row.fp-set-focused {",
-    "  background: #98F470 !important; color: #070B14 !important;",
-    "  border-color: #FFFFFF !important; font-weight: 800;",
-    "  transform: scale(1.015); box-shadow: 0 8px 24px rgba(152,244,112,0.28);",
+    "  background: #98F470 !important; color: #000000 !important;",
     "}",
-    ".fp-set-row.fp-set-focused .fp-set-val { color: #070B14 !important; }",
+    ".fp-set-row.fp-set-focused .fp-set-label { color: #000000 !important; font-weight: 700; }",
+    ".fp-set-row.fp-set-focused .fp-set-desc { color: #1A2E12 !important; }",
+    ".fp-set-row.fp-set-focused .fp-set-val { color: #000000 !important; font-weight: 800; }",
+    "#fp-settings-footer {",
+    "  margin-top: 22px; font-size: 16px; color: #737373;",
+    "}",
+
+    /* App Information key-value table & action bar */
+    ".fp-info-table {",
+    "  border-top: 1px solid rgba(255,255,255,0.14); border-bottom: 1px solid rgba(255,255,255,0.14);",
+    "}",
+    ".fp-info-row {",
+    "  display: flex; align-items: center; justify-content: space-between;",
+    "  padding: 13px 16px; border-bottom: 1px solid rgba(255,255,255,0.09); font-size: 21px;",
+    "}",
+    ".fp-info-row:last-child { border-bottom: none; }",
+    ".fp-info-k { color: #9CA3AF; font-weight: 400; }",
+    ".fp-info-v { color: #FFFFFF; font-weight: 600; font-variant-numeric: tabular-nums; }",
+    ".fp-info-v.fp-info-lime { color: #98F470; }",
+    ".fp-info-actions { display: flex; gap: 16px; margin-top: 24px; }",
+    ".fp-info-btn {",
+    "  padding: 14px 28px; font-size: 21px; font-weight: 600;",
+    "  background: rgba(255,255,255,0.1); color: #FFFFFF;",
+    "}",
+    ".fp-info-btn.fp-set-focused {",
+    "  background: #98F470 !important; color: #000000 !important; font-weight: 800;",
+    "}",
+
+    /* Main Left-Hand Sidebar Update Entry + Seamless Update Modal */
+    "#fp-main-update-wrap {",
+    "  margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.16);",
+    "  width: 100%; box-sizing: border-box;",
+    "}",
+    "#fp-main-update-item {",
+    "  height: 64px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;",
+    "  padding: 0 28px 0 60px; font-family: sans-serif; font-size: 26px; font-weight: 500;",
+    "  color: #E5E7EB; background: transparent;",
+    "}",
+    "#fp-main-update-item.fp-upd-focused {",
+    "  background: #98F470 !important; color: #000000 !important; font-weight: 700 !important;",
+    "}",
+    "#fp-main-update-left { display: flex; align-items: center; gap: 12px; }",
+    "#fp-main-update-dot { width: 10px; height: 10px; border-radius: 50%; background: #98F470; display: inline-block; }",
+    "#fp-main-update-item.fp-upd-focused #fp-main-update-dot { background: #000000; }",
+    "#fp-main-update-ver { font-size: 18px; font-weight: 700; opacity: 0.85; }",
+    "body.fp-main-upd-focused [data-test-id='component-main-menu'] [class*='focused'],",
+    "body.fp-main-upd-focused [data-test-id='component-main-menu'] [class*='active'] {",
+    "  background: transparent !important; color: #D4D4D4 !important;",
+    "}",
+
+    "#fp-update-modal {",
+    "  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 2147483480;",
+    "  background: rgba(0, 0, 0, 0.82); display: none; align-items: center; justify-content: center;",
+    "  font-family: sans-serif; color: #FFFFFF; transform: translateZ(0); will-change: transform;",
+    "}",
+    "#fp-update-modal.fp-upd-visible { display: flex; }",
+    "#fp-update-box {",
+    "  width: 720px; max-width: 90vw; background: #1D1D1D; border: 1px solid rgba(255,255,255,0.16);",
+    "  padding: 36px 40px; box-shadow: 0 24px 64px rgba(0,0,0,0.85);",
+    "  display: flex; flex-direction: column; gap: 20px;",
+    "}",
+    "#fp-update-head { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 14px; }",
+    "#fp-update-title { font-size: 32px; font-weight: 800; font-style: italic; color: #FFFFFF; }",
+    "#fp-update-ver { font-size: 19px; font-family: monospace; color: #98F470; font-weight: 700; }",
+    "#fp-update-msg { font-size: 20px; color: #D1D5DB; line-height: 1.45; }",
+    "#fp-update-notes { font-size: 17px; color: #D1D5DB; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); padding: 14px 18px; white-space: pre-wrap; max-height: 150px; overflow: hidden; line-height: 1.45; }",
+    "#fp-update-prog-wrap { display: none; flex-direction: column; gap: 10px; }",
+    "#fp-update-prog-wrap.fp-prog-active { display: flex; }",
+    "#fp-update-prog-top { display: flex; justify-content: space-between; font-size: 20px; font-weight: 700; }",
+    "#fp-update-prog-track { width: 100%; height: 10px; background: rgba(255,255,255,0.16); overflow: hidden; }",
+    "#fp-update-prog-fill { height: 100%; width: 0%; background: #98F470; transition: width 0.14s linear; }",
+    "#fp-update-prog-sub { display: flex; justify-content: space-between; font-size: 16px; color: #9CA3AF; }",
+    "#fp-update-btns { display: flex; gap: 16px; }",
+    ".fp-upd-btn {",
+    "  flex: 1; text-align: center; padding: 16px 24px; font-size: 22px; font-weight: 700;",
+    "  background: rgba(255,255,255,0.1); color: #E5E7EB;",
+    "}",
+    ".fp-upd-btn.fp-set-focused { background: #98F470 !important; color: #000000 !important; font-weight: 800; }",
 
     /* ==================== 100% SOLID 5-CHANNEL EPG GRID ==================== */
     "#fp-epg-root {",
@@ -170,9 +272,11 @@
     "  font-family: sans-serif; z-index: 2147482000;",
     "  display: none; flex-direction: column; overflow: hidden;",
     "  user-select: none; opacity: 1 !important;",
+    "  transform: translate3d(0, 0, 0); will-change: transform;",
+    "  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);",
     "}",
     "#fp-epg-root.fp-visible { display: flex; }",
-    "#fp-epg-root.fp-menu-open { left: 360px !important; }",
+    "#fp-epg-root.fp-menu-open { transform: translate3d(360px, 0, 0); }",
 
     "#fp-epg-scrim {",
     "  position: absolute; top: 0; left: 0; right: 0; bottom: 0;",
@@ -398,18 +502,7 @@
     "}",
     "#fp-slider-wrap.fp-slider-focused #fp-slider-hint { display: block; }",
 
-    /* ==================== LIVE EPG PIP BADGE & TUNING VEIL ==================== */
-    "#fp-pip-badge {",
-    "  position: fixed; z-index: 2147483250; pointer-events: none; display: none;",
-    "  align-items: center; justify-content: space-between; gap: 10px;",
-    "  padding: 7px 14px; border-radius: 0 0 10px 10px;",
-    "  background: linear-gradient(180deg, rgba(7,11,20,0) 0%, rgba(7,11,20,0.88) 100%);",
-    "  color: #FFFFFF; font-family: sans-serif; font-size: 14px; font-weight: 700;",
-    "  box-sizing: border-box; transform: translateZ(0); will-change: transform;",
-    "}",
-    "#fp-pip-badge.fp-pip-visible { display: flex; }",
-    "#fp-pip-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #98F470; margin-right: 6px; }",
-    "#fp-pip-action { color: #98F470; font-size: 13px; font-weight: 800; }",
+    /* ==================== TUNING VEIL ==================== */
 
     "#fp-tuning-veil {",
     "  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 2147483280;",
@@ -702,9 +795,9 @@
   // ---------------------------------------------------------------------------
   // 3. Cinema-Grade Unified SVG Transport & Time Slider OSD
   // ---------------------------------------------------------------------------
-  // Crisp inline SVG channel icons (Channel 4 official 9-polygon mark + sister channel marks)
+  // Genuine official Channel 4 network SVG vector marks (dark-mode white 4 segments + official accents)
   var SVG_CH_C4 =
-    "<svg viewBox='0 0 180 240' height='36' fill='#98F470' aria-label='Channel 4'>" +
+    "<svg viewBox='0 0 180 240' height='38' fill='#98F470' aria-label='Channel 4'>" +
     "<polygon points='76.8,170.7 99.4,170.7 99.4,240 76.8,240'/>" +
     "<polygon points='109.5,217.4 160.4,217.4 160.4,240 109.5,240'/>" +
     "<polygon points='142.1,138.1 177.6,138.1 177.6,160.7 142.1,160.7'/>" +
@@ -715,21 +808,29 @@
     "<polygon points='0,138.1 99.4,138.1 99.4,160.7 0,160.7'/>" +
     "<polygon points='112.6,0 109.5,3.9 109.5,43.7 132.1,15.8'/></svg>";
   var SVG_CH_E4 =
-    "<svg viewBox='0 0 96 44' height='34' aria-label='E4'>" +
-    "<rect x='2' y='2' width='92' height='40' rx='8' fill='#7C3AED'/>" +
-    "<text x='48' y='31' text-anchor='middle' font-family='sans-serif' font-size='27' font-weight='900' fill='#FFFFFF' letter-spacing='1'>E4</text></svg>";
+    "<svg viewBox='0 0 72.5 100' height='38' aria-label='E4'>" +
+    "<g fill-rule='evenodd' transform='translate(-338.76 -482.36)'>" +
+    "<path fill='#FFFFFF' d='m357.31511 582.36218v-8.1178h8.11779v8.1178zm26.67245-13.3364v-14.4967h8.1178v14.4967zm1.2015-86.6636 6.30822 5.1083-7.50993 9.2742v-12.8985zm12.13488 66.949v-8.1178h13.91622v8.1178zm-13.33638 33.051v-8.1178h20.29449v8.1178zm-13.33638 0v-27.8321h8.11749v27.8321zm8.1178-79.1734-1.26201 1.5586h-10.4457l11.70771-14.4571zm13.33638 1.5587h-7.8833l7.8833-9.7349z'/>" +
+    "<path fill='#A03BFF' d='m392.5241 530.54448v-1.812c0-1.9071-1.54584-3.4529-3.45317-3.4529h-25.60779c-.72602 0-1.1277-.8424-.6709-1.4067l3.68371-4.5489c.32768-.4047.82073-.6398 1.3418-.6398h21.25318c1.90733 0 3.45317-1.5462 3.45317-3.4532v-1.8117c0-1.9073-1.54584-3.4532-3.45317-3.4532h-23.76471c-1.5626 0-3.04174.7057-4.0251 1.9199l-21.36708 26.3858c-.74673.9225-1.1542 2.073-1.1542 3.2598v3.8945c0 2.1455 1.73922 3.8847 3.8847 3.8847h46.42639c1.90733 0 3.45317-1.5459 3.45317-3.4529v-1.812c0-1.907-1.54584-3.4532-3.45317-3.4532h-38.00832c-.72602 0-1.1277-.842-.67089-1.4063l3.6837-4.5489c.32768-.4048.82073-.6399 1.3418-.6399h33.65371c1.90733 0 3.45317-1.5461 3.45317-3.4531'/>" +
+    "</g></svg>";
   var SVG_CH_F4 =
-    "<svg viewBox='0 0 124 44' height='34' aria-label='Film4'>" +
-    "<rect x='2' y='2' width='120' height='40' rx='8' fill='#DC2626'/>" +
-    "<text x='62' y='30' text-anchor='middle' font-family='sans-serif' font-size='24' font-weight='900' fill='#FFFFFF' letter-spacing='1.2'>FILM4</text></svg>";
+    "<svg viewBox='0 0 105.5 100' height='38' aria-label='Film4'>" +
+    "<g fill='none' transform='scale(.30487805)'>" +
+    "<path fill='#FFFFFF' d='m152.4573 0 20.714 16.755355-24.66 30.419149v-42.3069207zm-21.0812 68.310883-4.145 5.11331-34.299-.000999 38.444-47.419231zm43.792 5.113011h-25.886l25.886-31.930468zm-26.6571 210.832786v-91.29041h26.657v91.29041zm.001 43.74332v-26.62637h66.64v26.62637zm43.792-108.40736v-26.62637h45.696v26.62637zm-87.584 108.40736v-135.03373h26.655v135.03373zm-43.791 0v-26.62637h26.656v26.62637zm-60.929-108.40736v-26.62637h43.793v26.62637zm43.7935-85.554v41.81047h-33.896z'/>" +
+    "<path fill='#E30613' d='m131.56381 116.52921h-43.86361l-.001 23.29161h43.86461v25.52921h-43.86461v54.64997h-26.6992v-129h70.56381zm17.16442 59.74622v-85.274432h26.6992v85.274432zm70.56572-22.92347h19.07057v22.92317h-45.77178v-85.274431h26.70121zm97.42257-62.351261h29.28348v85.274431h-24.01876v-51.49276l-16.45124 33.12667h-13.81887l-16.45124-32.14316v50.50925h-24.01876v-85.274431h29.28348l18.4245 35.421181z'/>" +
+    "</g></svg>";
   var SVG_CH_M4 =
-    "<svg viewBox='0 0 132 44' height='34' aria-label='More4'>" +
-    "<rect x='2' y='2' width='128' height='40' rx='8' fill='#0891B2'/>" +
-    "<text x='66' y='30' text-anchor='middle' font-family='sans-serif' font-size='23' font-weight='900' fill='#FFFFFF' letter-spacing='0.8'>MORE4</text></svg>";
+    "<svg viewBox='0 0 35.3 26.5' height='38' aria-label='More4'>" +
+    "<g fill-rule='evenodd' transform='translate(-53.42 -112.17)'>" +
+    "<path fill='#FFFFFF' d='m65.708139 112.16964 1.66905 1.35158-1.987 2.45378v-3.41271zm-7.37498 26.45834v-2.14784h2.14775v2.14784zm7.05708-3.52859v-7.36408h2.14784v7.36408zm0 3.52859v-2.14784h5.36959v2.14784zm-3.52858 0v-7.36392h2.14775v7.36392zm7.05717-8.74475v-2.14784h3.682v2.14784zm-15.49509 0v-2.14784h10.58576v2.14784zm10.58567-12.203-1.07375 1.32579-1.3818-1.70643 2.45555-3.03232zm-7.05701 5.30172v3.37267h-2.73121z'/>" +
+    "<path fill='#56BE3C' d='m83.746009 122.27213c.18524-.84693.68812-1.24393 1.42918-1.24393.6882 0 1.2175.397 1.45568 1.24393zm-11.53685 2.32908c-.89988 0-1.50863-.68813-1.50863-1.69388 0-1.03217.60875-1.69386 1.50863-1.69386.89987 0 1.50854.66169 1.50854 1.69386 0 1.00575-.60867 1.69388-1.50854 1.69388m0-5.3463c-2.17032 0-3.67894 1.45568-3.67894 3.65242 0 2.17024 1.50862 3.65243 3.67894 3.65243 2.17023 0 3.67885-1.48219 3.67885-3.65243 0-2.19674-1.50862-3.65242-3.67885-3.65242m16.48615 3.62597c0 .26461-.0265.55582-.0529.74106h-4.86985c.23818.74106.79399 1.16457 1.66735 1.16457.60876 0 1.16457-.21176 1.53506-.60876l1.32338 1.24394c-.58232.74105-1.6145 1.13805-2.85844 1.13805-2.32904 0-3.78473-1.45569-3.78473-3.65243 0-2.11729 1.45569-3.65243 3.52004-3.65243 2.03793 0 3.52012 1.53514 3.52012 3.626zm-9.87212-2.03796c.23818-.87344.95281-1.45568 1.95856-1.45568.15881 0 .31755.0265.42343.0529v2.11737c-.15882-.0265-.42343-.0529-.58225-.0529-1.03218 0-1.66744.58224-1.66744 1.79975v3.05028h-2.09086v-6.88135h1.95856zm-18.34224 5.51178h-2.14783v-9.4755c0-.34397.18548-.52914.42383-.52914.13246 0 .26493.0264.50336.31747l3.68191 4.52442 3.6621-4.52442c.1987-.24471.35099-.31747.52318-.31747.23843 0 .41054.18517.41054.52914v9.4755h-2.14784v-4.88323l-1.99764 2.5184c-.13907.17203-.25824.24479-.45034.24479-.11917 0-.29136-.0463-.45034-.24479l-2.01093-2.5051z'/>" +
+    "</g></svg>";
   var SVG_CH_4S =
-    "<svg viewBox='0 0 132 44' height='34' aria-label='4seven'>" +
-    "<rect x='2' y='2' width='128' height='40' rx='8' fill='#2563EB'/>" +
-    "<text x='66' y='30' text-anchor='middle' font-family='sans-serif' font-size='22' font-weight='900' fill='#FFFFFF' letter-spacing='0.5'>4seven</text></svg>";
+    "<svg viewBox='0 0 74.1 100' height='38' aria-label='4seven'>" +
+    "<g fill='none' transform='matrix(.30453915 0 0 .30453915 0 0)'>" +
+    "<path fill='#FFFFFF' d='m152.4573 0-3.946 4.872v42.355l24.66-30.453zm-47.737 58.949v117.095h26.655v-150.011zm43.791 15.508v101.587h26.657v-134.505zm-138.614 101.587h34.297l43.384-53.573v-42.353zm-9.897 43.793h131.376v-26.656h-131.376v26.656zm104.72 108.528h26.655v-91.392h-26.655zm-43.791 0h26.655v-26.656h-26.655z'/>" +
+    "<path fill='#00C9C8' d='m148.5117 193.1805v26.656h68.15l-68.15 84.158v24.37h14.566l80.245-99.095v-36.089z'/>" +
+    "</g></svg>";
 
   function channelLogoHtml(ch, heightPx) {
     var svg = ch && ch.logoSvg ? ch.logoSvg : "";
@@ -995,6 +1096,7 @@
       return;
     }
     currentLiveChannelId = nextCh.id;
+    logDiag("Tune -> " + nextCh.id);
     try { localStorage.setItem("fp_last_channel", nextCh.id); } catch (e) {}
     showZapBanner(nextCh);
     if (epgPipActive) {
@@ -1218,7 +1320,6 @@
   var epgPipActive = false;
   var pipVideoEl = null;
   var pipPrevCssText = "";
-  var pipBadgeEl = null;
   var tuningVeilEl = null;
   var tuningVeilTimer = null;
 
@@ -1285,25 +1386,6 @@
       pipVideoEl.style.setProperty("visibility", "visible", "important");
       pipVideoEl.style.setProperty("opacity", "1", "important");
     }
-
-    if (!pipBadgeEl) {
-      pipBadgeEl = document.createElement("div");
-      pipBadgeEl.id = "fp-pip-badge";
-      pipBadgeEl.innerHTML =
-        "<span><span id='fp-pip-dot'></span><span id='fp-pip-label'></span></span>" +
-        "<span id='fp-pip-action'></span>";
-      document.body.appendChild(pipBadgeEl);
-    }
-    pipBadgeEl.style.left = Math.round(r.left) + "px";
-    pipBadgeEl.style.top = Math.round(r.bottom - 38) + "px";
-    pipBadgeEl.style.width = Math.round(r.width) + "px";
-    var curCh = getChannelObjById(currentLiveChannelId);
-    document.getElementById("fp-pip-label").innerHTML =
-      "LIVE <span class='fp-pip-logo'>" + channelLogoHtml(curCh, 20) + "</span>";
-    var selCh = CHANNELS[epgRow];
-    document.getElementById("fp-pip-action").textContent =
-      (selCh && selCh.id === currentLiveChannelId) ? "OK: Fullscreen" : "OK: Switch";
-    pipBadgeEl.classList.add("fp-pip-visible");
   }
 
   function restorePipVideo() {
@@ -1315,9 +1397,6 @@
       pipVideoEl.style.cssText = pipPrevCssText || "";
       pipVideoEl = null;
       pipPrevCssText = "";
-    }
-    if (pipBadgeEl) {
-      pipBadgeEl.classList.remove("fp-pip-visible");
     }
   }
 
@@ -1417,15 +1496,26 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 4. Native-Integrated "FourPlayer Options" inside Channel 4's Settings Menu
+  // 4. Native-Integrated "App Information" & "FourPlay Options" + Left Menu Update
   // ---------------------------------------------------------------------------
   var settingsPaneEl = null;
-  var fpSettingsMode = "off"; // "off" | "nav" | "panel" | "modal"
+  var fpSettingsMode = "off"; // "off" | "nav" | "panel" | "modal" | "appinfo-nav" | "appinfo-panel"
+  var fpSettingsEnteredFrom = "above"; // "above" | "below"
   var settingsSelectedIdx = 0;
+  var appInfoBtnIdx = 0;
+  var appInfoCheckStatus = "";
   var epgClassicMode = false;
   try {
     epgClassicMode = localStorage.getItem("fp_epg_classic") === "1";
   } catch (e) {}
+  document.body.classList.toggle("fp-epg-classic", epgClassicMode);
+
+  // Main Left Sidebar Update Entry & Seamless In-App Update Modal
+  var mainUpdateNavFocused = false;
+  var updateModalEl = null;
+  var updateModalOpen = false;
+  var updateModalFocusIdx = 0; // 0 = Install Now, 1 = Later
+  var updateModalDownloading = false;
 
   function isOnChannel4SettingsPage() {
     if (isLivePlayerActive() || isEpgVisible()) return false;
@@ -1439,40 +1529,77 @@
       page.querySelector("[data-test-id='view-settings-menu']") ||
       page.querySelector("[data-test-id='component-scrollable-list']");
     if (!menu) return null;
-    // ScrollableList renders an inner div (with translateY) holding the menu item children
     return menu.firstElementChild || menu;
   }
 
-  function getNativeSettingsItemCount() {
+  function getNativeSettingsItems() {
     var container = getSettingsMenuListContainer();
-    if (!container) return 0;
-    var count = 0;
+    if (!container) return [];
+    var out = [];
     for (var i = 0; i < container.children.length; i++) {
-      if (container.children[i].id !== "fp-settings-nav-item") count++;
+      var ch = container.children[i];
+      if (ch.id !== "fp-settings-nav-item" && ch.id !== "fp-appinfo-nav-item") {
+        out.push(ch);
+      }
     }
-    return count;
+    return out;
   }
 
-  function ensureSettingsNavItemInjected() {
-    if (!isOnChannel4SettingsPage()) return null;
+  function getSettingsAnchorIndices() {
+    var nativeItems = getNativeSettingsItems();
+    var sysIdx = -1;
+    var signOutIdx = nativeItems.length - 1;
+    for (var i = 0; i < nativeItems.length; i++) {
+      var txt = (nativeItems[i].textContent || "").toLowerCase();
+      if (txt.indexOf("system info") !== -1) sysIdx = i;
+      if (txt.indexOf("sign out") !== -1) signOutIdx = i;
+    }
+    return { count: nativeItems.length, sysIdx: sysIdx, signOutIdx: signOutIdx, items: nativeItems };
+  }
+
+  function ensureSettingsNavItemsInjected() {
+    if (!isOnChannel4SettingsPage()) return { optItem: null, infoItem: null };
     var container = getSettingsMenuListContainer();
-    if (!container) return null;
-    var existing = document.getElementById("fp-settings-nav-item");
-    if (existing && existing.parentNode === container) {
-      // Keep it at the end below Sign Out
-      if (existing !== container.lastElementChild) {
-        container.appendChild(existing);
+    if (!container) return { optItem: null, infoItem: null };
+    var anchors = getSettingsAnchorIndices();
+    if (!anchors.count) return { optItem: null, infoItem: null };
+
+    // 1. App Information directly below System Information
+    var infoItem = document.getElementById("fp-appinfo-nav-item");
+    if (!infoItem) {
+      infoItem = document.createElement("div");
+      infoItem.id = "fp-appinfo-nav-item";
+      infoItem.textContent = "App Information";
+    }
+    var sysEl = anchors.sysIdx >= 0 ? anchors.items[anchors.sysIdx] : null;
+    if (sysEl && sysEl.parentNode === container) {
+      if (infoItem.previousElementSibling !== sysEl) {
+        container.insertBefore(infoItem, sysEl.nextElementSibling);
       }
-      return existing;
+    } else if (infoItem.parentNode !== container) {
+      container.appendChild(infoItem);
     }
-    if (existing && existing.parentNode) {
-      existing.parentNode.removeChild(existing);
+
+    // 2. FourPlay Options directly above Sign Out, with divider on Sign Out
+    var optItem = document.getElementById("fp-settings-nav-item");
+    if (!optItem) {
+      optItem = document.createElement("div");
+      optItem.id = "fp-settings-nav-item";
+      optItem.textContent = "FourPlay Options";
     }
-    var item = document.createElement("div");
-    item.id = "fp-settings-nav-item";
-    item.textContent = "FourPlay Options";
-    container.appendChild(item);
-    return item;
+    var signOutEl = anchors.signOutIdx >= 0 ? anchors.items[anchors.signOutIdx] : null;
+    if (signOutEl && signOutEl.parentNode === container) {
+      if (!signOutEl.classList.contains("fp-signout-divider")) {
+        signOutEl.classList.add("fp-signout-divider");
+      }
+      if (optItem.nextElementSibling !== signOutEl) {
+        container.insertBefore(optItem, signOutEl);
+      }
+    } else if (optItem.parentNode !== container) {
+      container.appendChild(optItem);
+    }
+
+    return { optItem: optItem, infoItem: infoItem };
   }
 
   function getNativeSettingsState() {
@@ -1480,8 +1607,9 @@
       useFallbackEndpoint: false,
       startOnEpg: false,
       preferSubtitles: false,
-      version: "1.0.0",
+      version: "1.3.0",
       latestVersion: "",
+      latestNotes: "",
       updateAvailable: false
     };
     try {
@@ -1498,26 +1626,26 @@
     if (st.updateAvailable && st.latestVersion) {
       items.push({
         label: "Install Update (v" + st.latestVersion + ")",
-        value: "Download & Install",
-        run: function () {
-          if (window.FourPlayBridge && window.FourPlayBridge.downloadAndInstallUpdate) {
-            window.FourPlayBridge.downloadAndInstallUpdate();
-          }
-        }
+        desc: "Download and install the latest FourPlay release from GitHub",
+        value: "Install",
+        run: function () { openUpdateModal(); }
       });
     }
     items.push(
       {
         label: "Live TV Guide Style",
+        desc: "Choose between the 5-channel EPG grid or Channel 4's default cards",
         value: epgClassicMode ? "Classic Cards" : "EPG Grid",
         run: function () {
           epgClassicMode = !epgClassicMode;
+          document.body.classList.toggle("fp-epg-classic", epgClassicMode);
           try { localStorage.setItem("fp_epg_classic", epgClassicMode ? "1" : "0"); } catch (e) {}
           renderSettingsPane();
         }
       },
       {
         label: "Startup Screen",
+        desc: "Screen shown when FourPlay launches",
         value: st.startOnEpg ? "Live TV EPG" : "Channel 4 Home",
         run: function () {
           if (window.FourPlayBridge && window.FourPlayBridge.toggleStartOnEpg) {
@@ -1528,6 +1656,7 @@
       },
       {
         label: "Streaming Endpoint",
+        desc: "Switch to YouView fallback only if Google TV streams fail",
         value: st.useFallbackEndpoint ? "YouView" : "Google TV",
         run: function () {
           if (window.FourPlayBridge && window.FourPlayBridge.toggleEndpoint) {
@@ -1537,7 +1666,8 @@
       },
       {
         label: "Reload Channel 4",
-        value: "↻",
+        desc: "Refresh the active web session without signing out",
+        value: "Reload",
         run: function () {
           if (window.FourPlayBridge && window.FourPlayBridge.reloadApp) {
             window.FourPlayBridge.reloadApp();
@@ -1547,14 +1677,14 @@
         }
       },
       {
-        label: "Diagnostics / Report Issue",
-        value: "Log",
-        run: function () {
-          openDiagModal();
-        }
+        label: "Diagnostics & Report Issue",
+        desc: "View bounded runtime log and scan QR code to file a GitHub issue",
+        value: "Open",
+        run: function () { openDiagModal(); }
       },
       {
         label: "Clear Cache & Sign Out",
+        desc: "Wipe cookies, WebView cache, and local session data",
         value: "Reset",
         run: function () {
           if (window.FourPlayBridge && window.FourPlayBridge.clearCacheAndSignOut) {
@@ -1566,8 +1696,198 @@
     return items;
   }
 
+  function getAppInfoActions() {
+    var st = getNativeSettingsState();
+    return [
+      {
+        label: (st.updateAvailable && st.latestVersion)
+          ? "Install Update v" + st.latestVersion
+          : "Check for Updates",
+        run: function () {
+          var cur = getNativeSettingsState();
+          if (cur.updateAvailable && cur.latestVersion) {
+            openUpdateModal();
+          } else if (window.FourPlayBridge && window.FourPlayBridge.checkForUpdatesNow) {
+            appInfoCheckStatus = "Checking GitHub…";
+            renderSettingsPane();
+            window.FourPlayBridge.checkForUpdatesNow();
+          }
+        }
+      },
+      {
+        label: "Diagnostics & QR Report",
+        run: function () { openDiagModal(); }
+      }
+    ];
+  }
+
+  window.__fourplayOnUpdateCheck = function (hasUpdate, latestVer) {
+    appInfoCheckStatus = hasUpdate && latestVer ? ("Update v" + latestVer + " available") : "Up to date";
+    ensureMainMenuUpdateItem();
+    if (fpSettingsMode !== "off") renderSettingsPane();
+  };
+
+  function getMainMenuListContainer() {
+    var menu = document.querySelector("[data-test-id='component-main-menu']");
+    if (!menu) return null;
+    var list = menu.querySelector("ul, [data-test-id='component-scrollable-list'], [class*='list'], [class*='List']");
+    if (list && list.firstElementChild && list.children.length === 1) {
+      return list.firstElementChild;
+    }
+    return list || menu;
+  }
+
+  function ensureMainMenuUpdateItem() {
+    var st = getNativeSettingsState();
+    var existingWrap = document.getElementById("fp-main-update-wrap");
+    if (!st.updateAvailable || !st.latestVersion) {
+      if (existingWrap && existingWrap.parentNode) existingWrap.parentNode.removeChild(existingWrap);
+      if (mainUpdateNavFocused) {
+        mainUpdateNavFocused = false;
+        document.body.classList.remove("fp-main-upd-focused");
+      }
+      return null;
+    }
+    var container = getMainMenuListContainer();
+    if (!container) return null;
+    if (!existingWrap) {
+      existingWrap = document.createElement("div");
+      existingWrap.id = "fp-main-update-wrap";
+      existingWrap.innerHTML =
+        "<div id='fp-main-update-item'>" +
+          "<span id='fp-main-update-left'><span id='fp-main-update-dot'></span><span>Update</span></span>" +
+          "<span id='fp-main-update-ver'></span>" +
+        "</div>";
+      container.appendChild(existingWrap);
+    } else if (existingWrap.parentNode !== container || existingWrap !== container.lastElementChild) {
+      container.appendChild(existingWrap);
+    }
+    var verEl = document.getElementById("fp-main-update-ver");
+    if (verEl) verEl.textContent = "v" + st.latestVersion;
+    var itemEl = document.getElementById("fp-main-update-item");
+    if (itemEl) {
+      itemEl.classList.toggle("fp-upd-focused", mainUpdateNavFocused);
+    }
+    document.body.classList.toggle("fp-main-upd-focused", mainUpdateNavFocused);
+    return itemEl;
+  }
+
+  function buildUpdateModalDom() {
+    if (updateModalEl) return updateModalEl;
+    ensureStyles();
+    updateModalEl = document.createElement("div");
+    updateModalEl.id = "fp-update-modal";
+    updateModalEl.innerHTML = [
+      "<div id='fp-update-box'>",
+      "  <div id='fp-update-head'>",
+      "    <span id='fp-update-title'>FourPlay Update</span>",
+      "    <span id='fp-update-ver'></span>",
+      "  </div>",
+      "  <div id='fp-update-msg'></div>",
+      "  <div id='fp-update-notes'></div>",
+      "  <div id='fp-update-prog-wrap'>",
+      "    <div id='fp-update-prog-top'><span id='fp-update-prog-label'>Downloading…</span><span id='fp-update-prog-pct'>0%</span></div>",
+      "    <div id='fp-update-prog-track'><div id='fp-update-prog-fill'></div></div>",
+      "    <div id='fp-update-prog-sub'><span id='fp-update-prog-bytes'></span><span>Installing automatically when finished</span></div>",
+      "  </div>",
+      "  <div id='fp-update-btns'>",
+      "    <div id='fp-upd-btn-install' class='fp-upd-btn'>Install Now</div>",
+      "    <div id='fp-upd-btn-later' class='fp-upd-btn'>Later</div>",
+      "  </div>",
+      "</div>"
+    ].join("");
+    document.body.appendChild(updateModalEl);
+    return updateModalEl;
+  }
+
+  function renderUpdateModalFocus() {
+    var b0 = document.getElementById("fp-upd-btn-install");
+    var b1 = document.getElementById("fp-upd-btn-later");
+    if (b0) b0.classList.toggle("fp-set-focused", !updateModalDownloading && updateModalFocusIdx === 0);
+    if (b1) b1.classList.toggle("fp-set-focused", !updateModalDownloading && updateModalFocusIdx === 1);
+  }
+
+  function openUpdateModal() {
+    buildUpdateModalDom();
+    var st = getNativeSettingsState();
+    updateModalDownloading = false;
+    updateModalFocusIdx = 0;
+    document.getElementById("fp-update-ver").textContent =
+      "v" + (st.version || "1.3.0") + " → v" + (st.latestVersion || "");
+    document.getElementById("fp-update-msg").textContent =
+      "A newer version of FourPlay is ready to install. The update downloads in-app and launches the Android installer automatically.";
+    var notesEl = document.getElementById("fp-update-notes");
+    if (st.latestNotes && st.latestNotes.trim()) {
+      notesEl.textContent = st.latestNotes.trim();
+      notesEl.style.display = "block";
+    } else {
+      notesEl.style.display = "none";
+    }
+    document.getElementById("fp-update-prog-wrap").classList.remove("fp-prog-active");
+    document.getElementById("fp-update-btns").style.display = "flex";
+    document.getElementById("fp-upd-btn-install").textContent = "Install Now";
+    renderUpdateModalFocus();
+    updateModalOpen = true;
+    updateModalEl.classList.add("fp-upd-visible");
+  }
+
+  function closeUpdateModal() {
+    updateModalOpen = false;
+    updateModalDownloading = false;
+    if (updateModalEl) updateModalEl.classList.remove("fp-upd-visible");
+  }
+
+  window.__fourplayOnUpdateProgress = function (state, pct, loaded, total, msg) {
+    if (!updateModalEl) buildUpdateModalDom();
+    var progWrap = document.getElementById("fp-update-prog-wrap");
+    var btns = document.getElementById("fp-update-btns");
+    var msgEl = document.getElementById("fp-update-msg");
+    if (state === "downloading") {
+      updateModalDownloading = true;
+      progWrap.classList.add("fp-prog-active");
+      btns.style.display = "none";
+      document.getElementById("fp-update-prog-label").textContent = msg || "Downloading update…";
+      document.getElementById("fp-update-prog-pct").textContent = pct + "%";
+      document.getElementById("fp-update-prog-fill").style.width = pct + "%";
+      var mbLoaded = (loaded / (1024 * 1024)).toFixed(2);
+      var mbTotal = total > 0 ? (total / (1024 * 1024)).toFixed(2) + " MB" : "…";
+      document.getElementById("fp-update-prog-bytes").textContent = mbLoaded + " MB / " + mbTotal;
+    } else if (state === "installing") {
+      updateModalDownloading = false;
+      progWrap.classList.add("fp-prog-active");
+      document.getElementById("fp-update-prog-label").textContent = "Launching Android installer…";
+      document.getElementById("fp-update-prog-pct").textContent = "100%";
+      document.getElementById("fp-update-prog-fill").style.width = "100%";
+      msgEl.textContent = "Select Update on the Android system prompt to finish installing. Your Channel 4 login and settings are preserved.";
+      btns.style.display = "flex";
+      document.getElementById("fp-upd-btn-install").textContent = "Retry Installer";
+      updateModalFocusIdx = 1;
+      renderUpdateModalFocus();
+    } else if (state === "permission" || state === "error") {
+      updateModalDownloading = false;
+      progWrap.classList.remove("fp-prog-active");
+      msgEl.textContent = msg || "Update could not complete.";
+      btns.style.display = "flex";
+      document.getElementById("fp-upd-btn-install").textContent = "Try Again";
+      updateModalFocusIdx = 0;
+      renderUpdateModalFocus();
+    }
+  };
+
   var diagModalEl = null;
   var diagModalOpen = false;
+
+  function getMergedDiagnosticsLines(limit) {
+    var all = diagEvents.slice();
+    try {
+      if (window.FourPlayBridge && window.FourPlayBridge.getNativeLogsJson) {
+        var nat = JSON.parse(window.FourPlayBridge.getNativeLogsJson());
+        if (Array.isArray(nat)) all = all.concat(nat);
+      }
+    } catch (e) {}
+    all.sort();
+    return all.slice(-(limit || 12));
+  }
 
   function openDiagModal() {
     ensureStyles();
@@ -1590,12 +1910,12 @@
         "      <div id='fp-diag-qr-cap'>Scan to open a pre-filled GitHub Issue</div>",
         "    </div>",
         "  </div>",
-        "  <div id='fp-diag-foot'><span>Scan QR with your phone to submit logs to GitHub</span><span>Press BACK to close</span></div>",
+        "  <div id='fp-diag-foot'><span>In-memory ring buffer (zero storage used) — scan QR with your phone</span><span>Press BACK to close</span></div>",
         "</div>"
       ].join("");
       document.body.appendChild(diagModalEl);
     }
-    var dev = { manufacturer: "", model: "Android TV", android: "?", sdk: "?", version: "1.2.0" };
+    var dev = { manufacturer: "", model: "Android TV", android: "?", sdk: "?", version: "1.3.0" };
     try {
       if (window.FourPlayBridge && window.FourPlayBridge.getDeviceInfoJson) {
         dev = JSON.parse(window.FourPlayBridge.getDeviceInfoJson());
@@ -1606,9 +1926,9 @@
     var hist = getReactRouterHistory();
     var route = (hist && hist.location && hist.location.pathname) || window.location.hash || "/";
     var deviceLabel = (dev.manufacturer ? dev.manufacturer + " " : "") + dev.model;
-    var recentLog = diagEvents.slice(-10).join("\n") || "(no events recorded yet)";
+    var recentLog = getMergedDiagnosticsLines(12).join("\n") || "(no events recorded yet)";
     document.getElementById("fp-diag-meta").textContent =
-      "App: FourPlay v" + (dev.version || "1.2.0") +
+      "App: FourPlay v" + (dev.version || "1.3.0") +
       "  |  Device: " + deviceLabel +
       "  |  Android " + dev.android + " (API " + dev.sdk + ")\n" +
       "WebView Chrome/" + wvVer +
@@ -1616,15 +1936,16 @@
       "  |  Route: " + route;
     document.getElementById("fp-diag-log").textContent = recentLog;
 
-    var issueTitle = "Bug report (" + deviceLabel + ", v" + (dev.version || "1.2.0") + ")";
+    var qrLog = getMergedDiagnosticsLines(10).join("\n") || "(no events)";
+    var issueTitle = "Bug report (" + deviceLabel + ", v" + (dev.version || "1.3.0") + ")";
     var issueBody =
       "### What happened?\n(Describe the issue here)\n\n" +
       "### Diagnostics\n" +
-      "- App: FourPlay v" + (dev.version || "1.2.0") + "\n" +
+      "- App: FourPlay v" + (dev.version || "1.3.0") + "\n" +
       "- Device: " + deviceLabel + " (Android " + dev.android + ", API " + dev.sdk + ")\n" +
       "- WebView: Chrome/" + wvVer + " (" + window.innerWidth + "x" + window.innerHeight + ")\n" +
       "- Route: `" + route + "`\n\n" +
-      "```text\n" + recentLog + "\n```";
+      "```text\n" + qrLog + "\n```";
     var issueUrl =
       "https://github.com/mehmehspezumweh/fourplay/issues/new?title=" +
       encodeURIComponent(issueTitle) +
@@ -1651,13 +1972,10 @@
     var el = document.createElement("div");
     el.id = "fp-settings-pane";
     el.innerHTML = [
-      "<div id='fp-settings-breadcrumb'><span>Settings | </span>FourPlay Options</div>",
+      "<div id='fp-settings-breadcrumb'><span>Settings | </span><b id='fp-settings-bc-title'>FourPlay Options</b></div>",
       "<div id='fp-settings-box'>",
-      "  <div id='fp-settings-subtitle'>",
-      "    <span id='fp-settings-hint'></span>",
-      "    <span id='fp-settings-ver-pill'>FourPlay v1.0.0</span>",
-      "  </div>",
       "  <div id='fp-settings-rows'></div>",
+      "  <div id='fp-settings-footer'></div>",
       "</div>"
     ].join("");
     document.body.appendChild(el);
@@ -1666,14 +1984,16 @@
   }
 
   function renderSettingsPane() {
-    var navItem = ensureSettingsNavItemInjected();
-    if (navItem) {
-      navItem.classList.remove("fp-nav-focused", "fp-nav-active");
-      if (fpSettingsMode === "nav") {
-        navItem.classList.add("fp-nav-focused");
-      } else if (fpSettingsMode === "panel") {
-        navItem.classList.add("fp-nav-active");
-      }
+    var injected = ensureSettingsNavItemsInjected();
+    if (injected.optItem) {
+      injected.optItem.classList.remove("fp-nav-focused", "fp-nav-active");
+      if (fpSettingsMode === "nav") injected.optItem.classList.add("fp-nav-focused");
+      else if (fpSettingsMode === "panel") injected.optItem.classList.add("fp-nav-active");
+    }
+    if (injected.infoItem) {
+      injected.infoItem.classList.remove("fp-nav-focused", "fp-nav-active");
+      if (fpSettingsMode === "appinfo-nav") injected.infoItem.classList.add("fp-nav-focused");
+      else if (fpSettingsMode === "appinfo-panel") injected.infoItem.classList.add("fp-nav-active");
     }
 
     if (fpSettingsMode === "off") {
@@ -1694,26 +2014,64 @@
       settingsPaneEl.classList.remove("fp-pane-modal");
     }
 
-    var st = getNativeSettingsState();
-    var verPill = document.getElementById("fp-settings-ver-pill");
-    if (st.updateAvailable && st.latestVersion) {
-      verPill.textContent = "Update v" + st.latestVersion + " available on GitHub";
-      verPill.style.background = "#98F470";
-      verPill.style.color = "#070B14";
-    } else {
-      verPill.textContent = "FourPlay v" + (st.version || "1.0.0");
-      verPill.style.background = "";
-      verPill.style.color = "";
-    }
-    var hintEl = document.getElementById("fp-settings-hint");
-    if (fpSettingsMode === "nav") {
-      hintEl.textContent = "Press OK or RIGHT to edit FourPlay options";
-    } else if (fpSettingsMode === "panel") {
-      hintEl.textContent = "Press OK to toggle  •  LEFT or BACK to return";
-    } else {
-      hintEl.textContent = "FourPlay Options  •  Press BACK to close";
+    var isAppInfo = (fpSettingsMode === "appinfo-nav" || fpSettingsMode === "appinfo-panel");
+    var bcTitle = document.getElementById("fp-settings-bc-title");
+    if (bcTitle) bcTitle.textContent = isAppInfo ? "App Information" : "FourPlay Options";
+    var rowsEl = document.getElementById("fp-settings-rows");
+    var footEl = document.getElementById("fp-settings-footer");
+
+    if (isAppInfo) {
+      var st = getNativeSettingsState();
+      var dev = { manufacturer: "", model: "Android TV", android: "?", sdk: "?", version: st.version || "1.3.0" };
+      try {
+        if (window.FourPlayBridge && window.FourPlayBridge.getDeviceInfoJson) {
+          dev = JSON.parse(window.FourPlayBridge.getDeviceInfoJson());
+        }
+      } catch (e) {}
+      var uaMatch = (navigator.userAgent || "").match(/Chrome\/([0-9.]+)/);
+      var wvVer = uaMatch ? "Chrome " + uaMatch[1] : "Android WebView";
+      var devName = (dev.manufacturer ? dev.manufacturer + " " : "") + dev.model;
+      var updStatus = appInfoCheckStatus ||
+        (st.updateAvailable && st.latestVersion ? "Update v" + st.latestVersion + " available" : "Up to date");
+      var rows = [
+        ["Application", "FourPlay for Android TV", false],
+        ["App Version", dev.version || "1.3.0", false],
+        ["Update Status", updStatus, true],
+        ["Active Endpoint", st.useFallbackEndpoint ? "YouView Big Screen" : "Google TV Big Screen", false],
+        ["Device", devName, false],
+        ["Operating System", "Android " + dev.android + " (API " + dev.sdk + ")", false],
+        ["WebView Engine", wvVer, false],
+        ["Viewport Resolution", window.innerWidth + " × " + window.innerHeight, false],
+        ["Project Repository", "github.com/mehmehspezumweh/fourplay", false]
+      ];
+      var actions = getAppInfoActions();
+      if (appInfoBtnIdx >= actions.length) appInfoBtnIdx = 0;
+      var tableHtml = ["<div class='fp-info-table'>"];
+      for (var r = 0; r < rows.length; r++) {
+        tableHtml.push(
+          "<div class='fp-info-row'>" +
+            "<span class='fp-info-k'>" + escapeHtml(rows[r][0]) + "</span>" +
+            "<span class='fp-info-v" + (rows[r][2] ? " fp-info-lime" : "") + "'>" + escapeHtml(rows[r][1]) + "</span>" +
+          "</div>"
+        );
+      }
+      tableHtml.push("</div><div class='fp-info-actions'>");
+      for (var a = 0; a < actions.length; a++) {
+        var aCls = "fp-info-btn" + (fpSettingsMode === "appinfo-panel" && a === appInfoBtnIdx ? " fp-set-focused" : "");
+        tableHtml.push("<div class='" + aCls + "'>" + escapeHtml(actions[a].label) + "</div>");
+      }
+      tableHtml.push("</div>");
+      rowsEl.style.borderTop = "none";
+      rowsEl.style.borderBottom = "none";
+      rowsEl.innerHTML = tableHtml.join("");
+      footEl.textContent = fpSettingsMode === "appinfo-panel"
+        ? "OK to select  ·  LEFT or BACK to return to Settings menu"
+        : "Press OK or RIGHT to check for updates or view diagnostics";
+      return;
     }
 
+    rowsEl.style.borderTop = "";
+    rowsEl.style.borderBottom = "";
     var items = getSettingsItems();
     if (settingsSelectedIdx >= items.length) settingsSelectedIdx = 0;
     var rowsFocused = (fpSettingsMode === "panel" || fpSettingsMode === "modal");
@@ -1722,19 +2080,29 @@
       var cls = "fp-set-row" + (rowsFocused && i === settingsSelectedIdx ? " fp-set-focused" : "");
       html.push(
         "<div class='" + cls + "'>" +
-          "<span>" + escapeHtml(items[i].label) + "</span>" +
+          "<div class='fp-set-text'>" +
+            "<span class='fp-set-label'>" + escapeHtml(items[i].label) + "</span>" +
+            "<span class='fp-set-desc'>" + escapeHtml(items[i].desc || "") + "</span>" +
+          "</div>" +
           "<span class='fp-set-val'>" + escapeHtml(items[i].value) + "</span>" +
         "</div>"
       );
     }
-    document.getElementById("fp-settings-rows").innerHTML = html.join("");
+    rowsEl.innerHTML = html.join("");
+    if (fpSettingsMode === "nav") {
+      footEl.textContent = "Press OK or RIGHT to edit FourPlay options";
+    } else if (fpSettingsMode === "panel") {
+      footEl.textContent = "OK to change setting  ·  LEFT or BACK to return to Settings menu";
+    } else {
+      footEl.textContent = "OK to change setting  ·  BACK to close";
+    }
   }
 
-  function setFpSettingsMode(mode) {
+  function setFpSettingsMode(mode, enteredFrom) {
     fpSettingsMode = mode;
-    if (mode === "panel" || mode === "modal") {
-      settingsSelectedIdx = 0;
-    }
+    if (enteredFrom) fpSettingsEnteredFrom = enteredFrom;
+    if (mode === "panel" || mode === "modal") settingsSelectedIdx = 0;
+    if (mode === "appinfo-panel") appInfoBtnIdx = 0;
     renderSettingsPane();
   }
 
@@ -1763,6 +2131,7 @@
   var epgWindowEndMs = 0;
   var epgRoot = null;
   var epgSchedules = [];
+  var epgGridRendered = false;
 
   function isOnLiveTvRoute() {
     if (isLivePlayerActive()) return false;
@@ -1987,6 +2356,7 @@
 
     rowsHtml.push("<div id='fp-now-line'><div id='fp-now-dot'></div></div>");
     rowsWrap.innerHTML = rowsHtml.join("");
+    epgGridRendered = true;
 
     for (var i = 0; i < CHANNELS.length; i++) {
       if (CHANNELS[i].id === currentLiveChannelId) {
@@ -2152,7 +2522,11 @@
   function loadEpgSchedule(forceRefresh) {
     if (epgLoading) return;
     if (epgData && !forceRefresh) {
-      renderEpgGrid();
+      if (!epgGridRendered) {
+        renderEpgGrid();
+      } else {
+        jumpEpgToNow();
+      }
       return;
     }
     epgLoading = true;
@@ -2162,12 +2536,14 @@
         epgLoading = false;
         if (json && json.channels) {
           epgData = json;
+          epgGridRendered = false;
           normalizeScheduleData(json);
           renderEpgGrid();
         }
       })
       .catch(function (err) {
         epgLoading = false;
+        logDiag("EPG fetch failed: " + err);
         console.error("[FourPlay] EPG fetch failed: " + err);
       });
   }
@@ -2177,12 +2553,18 @@
     if (asModal) {
       epgForceModal = true;
       epgClassicMode = false;
+      document.body.classList.remove("fp-epg-classic");
     }
     document.body.classList.add("fp-epg-active");
     epgRoot.classList.add("fp-visible");
     syncMenuScrimState();
-    loadEpgSchedule(false);
-    updateEpgSelectionAndScroll(false);
+    if (!epgData) {
+      loadEpgSchedule(false);
+    } else if (!epgGridRendered) {
+      renderEpgGrid();
+    } else {
+      updateEpgSelectionAndScroll(false);
+    }
   }
 
   function hideEpg() {
@@ -2536,7 +2918,16 @@
   // 6. Single-Shot Deterministic Back Router (Called by MainActivity on BACK)
   // ---------------------------------------------------------------------------
   window.__fourplayOnBack = function () {
-    // 0. Diagnostics modal, Reminder modal, or active alert banner
+    // 0. Update modal, Diagnostics modal, Reminder modal, or active alert banner
+    if (updateModalOpen) {
+      if (!updateModalDownloading) closeUpdateModal();
+      return;
+    }
+    if (mainUpdateNavFocused) {
+      mainUpdateNavFocused = false;
+      ensureMainMenuUpdateItem();
+      return;
+    }
     if (diagModalOpen) {
       closeDiagModal();
       return;
@@ -2564,7 +2955,7 @@
       }
     }
 
-    // 2. Native-Integrated FourPlayer Options inside Settings
+    // 2. Native-Integrated App Information & FourPlay Options inside Settings
     if (fpSettingsMode === "modal") {
       setFpSettingsMode("off");
       return;
@@ -2573,7 +2964,11 @@
       setFpSettingsMode("nav");
       return;
     }
-    if (fpSettingsMode === "nav") {
+    if (fpSettingsMode === "appinfo-panel") {
+      setFpSettingsMode("appinfo-nav");
+      return;
+    }
+    if (fpSettingsMode === "nav" || fpSettingsMode === "appinfo-nav") {
       setFpSettingsMode("off");
       dispatchSingleEscape(90);
       return;
@@ -2636,7 +3031,37 @@
       if (e.__fpSynthetic) return;
       var kc = e.keyCode || e.which;
 
-      // Priority 0: Diagnostics Modal, Reminder / Auto-Switch Modal, or Active Alert Toast
+      // Priority 0: Update Modal, Diagnostics Modal, Reminder Modal, or Active Alert Toast
+      if (updateModalOpen) {
+        swallowEvent(e);
+        if (updateModalDownloading) return;
+        if (kc === 37) {
+          updateModalFocusIdx = 0;
+          renderUpdateModalFocus();
+          return;
+        }
+        if (kc === 39) {
+          updateModalFocusIdx = 1;
+          renderUpdateModalFocus();
+          return;
+        }
+        if (kc === 13) {
+          swallowKeyUpUntilMs = Date.now() + 240;
+          if (updateModalFocusIdx === 0) {
+            if (window.FourPlayBridge && window.FourPlayBridge.downloadAndInstallUpdate) {
+              window.FourPlayBridge.downloadAndInstallUpdate();
+            }
+          } else {
+            closeUpdateModal();
+          }
+          return;
+        }
+        if (kc === 27 || kc === 8) {
+          closeUpdateModal();
+          return;
+        }
+        return;
+      }
       if (diagModalOpen) {
         swallowEvent(e);
         if (kc === 27 || kc === 8 || kc === 13) closeDiagModal();
@@ -2736,14 +3161,98 @@
         }
       }
 
-      // Priority 2: Native-Integrated "FourPlay Options" inside Settings
+      // Priority 2: Native-Integrated "App Information" & "FourPlay Options" inside Settings
       if (fpSettingsMode !== "off") {
-        var sItems = getSettingsItems();
-        if (fpSettingsMode === "nav") {
+        if (fpSettingsMode === "appinfo-nav") {
           if (kc === 38) {
-            // Up returns cleanly to Sign Out in Channel 4's Settings menu
+            swallowEvent(e);
+            var fromBelow = (fpSettingsEnteredFrom === "below");
+            setFpSettingsMode("off");
+            if (fromBelow) dispatchSyntheticKey("ArrowUp", "ArrowUp", 38, 55);
+            return;
+          }
+          if (kc === 40) {
+            swallowEvent(e);
+            var anchorsDown = getSettingsAnchorIndices();
+            var isDirectlyAboveOptions =
+              anchorsDown.sysIdx >= 0 && anchorsDown.signOutIdx === anchorsDown.sysIdx + 1;
+            if (isDirectlyAboveOptions) {
+              setFpSettingsMode("nav", "above");
+            } else {
+              var fromAbove = (fpSettingsEnteredFrom === "above");
+              setFpSettingsMode("off");
+              if (fromAbove) dispatchSyntheticKey("ArrowDown", "ArrowDown", 40, 55);
+            }
+            return;
+          }
+          if (kc === 39 || kc === 13) {
+            swallowEvent(e);
+            swallowKeyUpUntilMs = Date.now() + 240;
+            setFpSettingsMode("appinfo-panel");
+            return;
+          }
+          if (kc === 37 || kc === 27 || kc === 8) {
             swallowEvent(e);
             setFpSettingsMode("off");
+            dispatchSingleEscape(90);
+            return;
+          }
+        } else if (fpSettingsMode === "appinfo-panel") {
+          var infoActs = getAppInfoActions();
+          if (kc === 37) {
+            swallowEvent(e);
+            if (appInfoBtnIdx > 0) {
+              appInfoBtnIdx--;
+              renderSettingsPane();
+            } else {
+              setFpSettingsMode("appinfo-nav");
+            }
+            return;
+          }
+          if (kc === 39) {
+            swallowEvent(e);
+            if (appInfoBtnIdx < infoActs.length - 1) {
+              appInfoBtnIdx++;
+              renderSettingsPane();
+            }
+            return;
+          }
+          if (kc === 13) {
+            swallowEvent(e);
+            swallowKeyUpUntilMs = Date.now() + 240;
+            if (infoActs[appInfoBtnIdx]) infoActs[appInfoBtnIdx].run();
+            return;
+          }
+          if (kc === 27 || kc === 8) {
+            swallowEvent(e);
+            swallowKeyUpUntilMs = Date.now() + 240;
+            setFpSettingsMode("appinfo-nav");
+            return;
+          }
+          if (kc === 38 || kc === 40) {
+            swallowEvent(e);
+            return;
+          }
+        } else if (fpSettingsMode === "nav") {
+          if (kc === 38) {
+            swallowEvent(e);
+            var anchorsUp = getSettingsAnchorIndices();
+            var optBelowAppInfo =
+              anchorsUp.sysIdx >= 0 && anchorsUp.signOutIdx === anchorsUp.sysIdx + 1;
+            if (optBelowAppInfo) {
+              setFpSettingsMode("appinfo-nav", fpSettingsEnteredFrom);
+            } else {
+              var optFromBelow = (fpSettingsEnteredFrom === "below");
+              setFpSettingsMode("off");
+              if (optFromBelow) dispatchSyntheticKey("ArrowUp", "ArrowUp", 38, 55);
+            }
+            return;
+          }
+          if (kc === 40) {
+            swallowEvent(e);
+            var optFromAbove = (fpSettingsEnteredFrom === "above");
+            setFpSettingsMode("off");
+            if (optFromAbove) dispatchSyntheticKey("ArrowDown", "ArrowDown", 40, 55);
             return;
           }
           if (kc === 39 || kc === 13) {
@@ -2758,12 +3267,9 @@
             dispatchSingleEscape(90);
             return;
           }
-          if (kc === 40) {
-            swallowEvent(e);
-            return;
-          }
         } else {
           // "panel" or "modal"
+          var sItems = getSettingsItems();
           if (kc === 38) {
             swallowEvent(e);
             settingsSelectedIdx = Math.max(0, settingsSelectedIdx - 1);
@@ -2793,19 +3299,80 @@
             return;
           }
         }
-      } else if (isOnChannel4SettingsPage() && !isMainMenuOpen() && kc === 40) {
-        // Detect pressing Down past the last native item (Sign Out) in Settings menu
+      } else if (isOnChannel4SettingsPage() && !isMainMenuOpen() && (kc === 40 || kc === 38)) {
         var curFocus = String(window.focusChangedTo || "");
-        var nativeCount = getNativeSettingsItemCount();
-        if (nativeCount > 0 && curFocus === "SETTINGS_MENU_LIST_ITEM_" + (nativeCount - 1)) {
-          swallowEvent(e);
-          setFpSettingsMode("nav");
-          return;
+        var anchors = getSettingsAnchorIndices();
+        if (anchors.count > 0) {
+          // Down from System Information -> App Information
+          if (kc === 40 && anchors.sysIdx >= 0 && curFocus === "SETTINGS_MENU_LIST_ITEM_" + anchors.sysIdx) {
+            swallowEvent(e);
+            setFpSettingsMode("appinfo-nav", "above");
+            return;
+          }
+          // Up from item immediately below System Information -> App Information
+          if (
+            kc === 38 &&
+            anchors.sysIdx >= 0 &&
+            anchors.sysIdx + 1 < anchors.signOutIdx &&
+            curFocus === "SETTINGS_MENU_LIST_ITEM_" + (anchors.sysIdx + 1)
+          ) {
+            swallowEvent(e);
+            setFpSettingsMode("appinfo-nav", "below");
+            return;
+          }
+          // Down from item immediately above Sign Out -> FourPlay Options
+          if (kc === 40 && anchors.signOutIdx > 0 && curFocus === "SETTINGS_MENU_LIST_ITEM_" + (anchors.signOutIdx - 1)) {
+            swallowEvent(e);
+            setFpSettingsMode("nav", "above");
+            return;
+          }
+          // Up from Sign Out -> FourPlay Options
+          if (kc === 38 && anchors.signOutIdx >= 0 && curFocus === "SETTINGS_MENU_LIST_ITEM_" + anchors.signOutIdx) {
+            swallowEvent(e);
+            setFpSettingsMode("nav", "below");
+            return;
+          }
         }
       }
 
-      // Priority 3: Sidebar Menu Centre/OK Selection Fix
+      // Priority 3: Main Left Sidebar Update Item & Centre/OK Selection Fix
       if (isMainMenuOpen() && !epgForceModal && !isLivePlayerActive()) {
+        var stUpd = getNativeSettingsState();
+        var hasMainUpdate = !!(stUpd.updateAvailable && stUpd.latestVersion);
+        if (mainUpdateNavFocused) {
+          if (kc === 38) {
+            swallowEvent(e);
+            mainUpdateNavFocused = false;
+            ensureMainMenuUpdateItem();
+            return;
+          }
+          if (kc === 13 || kc === 39) {
+            swallowEvent(e);
+            swallowKeyUpUntilMs = Date.now() + 240;
+            openUpdateModal();
+            return;
+          }
+          if (kc === 27 || kc === 8 || kc === 37) {
+            swallowEvent(e);
+            mainUpdateNavFocused = false;
+            ensureMainMenuUpdateItem();
+            return;
+          }
+          if (kc === 40) {
+            swallowEvent(e);
+            return;
+          }
+        } else if (hasMainUpdate && kc === 40) {
+          var mEl = document.querySelector("[data-test-id='component-main-menu']");
+          var fItem = mEl && mEl.querySelector("[class*='focused'], [class*='active'], [aria-current='page']");
+          var fTxt = (fItem && fItem.textContent) ? fItem.textContent.toLowerCase() : "";
+          if (fTxt.indexOf("help") !== -1 || fTxt.indexOf("exit") !== -1) {
+            swallowEvent(e);
+            mainUpdateNavFocused = true;
+            ensureMainMenuUpdateItem();
+            return;
+          }
+        }
         if (kc === 13) {
           var menuEl = document.querySelector("[data-test-id='component-main-menu']");
           var focusedItem = menuEl && menuEl.querySelector("[class*='focused'], [class*='active'], [aria-current='page']");
@@ -2991,7 +3558,7 @@
         swallowEvent(e);
         return;
       }
-      if (getActiveConfirmModal() || fpSettingsMode !== "off" || isEpgCapturingKeys() || osdVisible) {
+      if (getActiveConfirmModal() || updateModalOpen || mainUpdateNavFocused || fpSettingsMode !== "off" || isEpgCapturingKeys() || osdVisible) {
         if (kc === 13 || kc === 37 || kc === 38 || kc === 39 || kc === 40) {
           swallowEvent(e);
         }
@@ -3009,12 +3576,45 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 8. Lightweight Non-Blocking State Poller (Zero MutationObserver Loops)
+  // 8. Instant Route & Sidebar Hooks + Lightweight State Poller
   // ---------------------------------------------------------------------------
   var prevMenuOpen = null;
   var prevPlayerMode = null;
+  var historyHooked = false;
+  var observedMenuEl = null;
+  var menuClassObserver = null;
+
+  function ensureInstantHooks() {
+    if (!historyHooked) {
+      var hist = getReactRouterHistory();
+      if (hist && typeof hist.listen === "function") {
+        historyHooked = true;
+        hist.listen(function (loc) {
+          if (loc && loc.pathname) logDiag("Route -> " + loc.pathname);
+          pollAppState();
+          setTimeout(pollAppState, 16);
+        });
+      }
+    }
+    var m = document.querySelector("[data-test-id='component-main-menu']");
+    if (m && m !== observedMenuEl) {
+      observedMenuEl = m;
+      if (menuClassObserver) menuClassObserver.disconnect();
+      menuClassObserver = new MutationObserver(function () {
+        syncMenuScrimState();
+        if (!isMainMenuOpen() && mainUpdateNavFocused) {
+          mainUpdateNavFocused = false;
+          ensureMainMenuUpdateItem();
+        }
+      });
+      menuClassObserver.observe(m, { attributes: true, attributeFilter: ["class"] });
+    }
+  }
 
   function pollAppState() {
+    ensureInstantHooks();
+    ensureMainMenuUpdateItem();
+
     var modal = getActiveConfirmModal();
     if (modal) {
       if (modal !== lastModalEl) {
@@ -3049,9 +3649,9 @@
       renderOsd();
     }
 
-    // Keep "FourPlay Options" injected cleanly inside Channel 4's Settings menu
+    // Keep "App Information" & "FourPlay Options" injected inside Channel 4's Settings menu
     if (isOnChannel4SettingsPage()) {
-      ensureSettingsNavItemInjected();
+      ensureSettingsNavItemsInjected();
       if (isMainMenuOpen() && fpSettingsMode !== "off" && fpSettingsMode !== "modal") {
         setFpSettingsMode("off");
       }
@@ -3110,6 +3710,6 @@
     }
   }, 30000);
 
-  console.log("[FourPlay] v1.2.0 TV Runtime Suite initialized");
+  console.log("[FourPlay] v1.3.0 TV Runtime Suite initialized");
   pollAppState();
 })();

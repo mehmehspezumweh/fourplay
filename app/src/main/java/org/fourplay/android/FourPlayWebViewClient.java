@@ -48,11 +48,14 @@ public final class FourPlayWebViewClient extends WebViewClient {
     public void onReceivedError(
             WebView view, WebResourceRequest request, WebResourceError error) {
         super.onReceivedError(view, request, error);
+        String desc = (error != null && error.getDescription() != null)
+                ? error.getDescription().toString()
+                : "Unable to reach Channel 4";
         if (request != null && request.isForMainFrame()) {
-            String desc = (error != null && error.getDescription() != null)
-                    ? error.getDescription().toString()
-                    : "Unable to reach Channel 4";
+            MainActivity.recordNativeDiag("WebView main error: " + desc);
             activity.showNetworkError(desc);
+        } else if (request != null && request.getUrl() != null) {
+            MainActivity.recordNativeDiag("WebView err: " + desc + " (" + request.getUrl().getHost() + ")");
         }
     }
 

@@ -20,8 +20,8 @@ KEYTOOL="$JAVA_HOME/bin/keytool"
 export JAVA_HOME
 export PATH="$JAVA_HOME/bin:$PATH"
 
-VERSION_CODE="${VERSION_CODE:-3}"
-VERSION_NAME="${VERSION_NAME:-1.2.0}"
+VERSION_CODE="${VERSION_CODE:-4}"
+VERSION_NAME="${VERSION_NAME:-1.3.0}"
 
 OUT_DIR="$ROOT_DIR/app/build/outputs/apk/release"
 WORK_DIR="$ROOT_DIR/app/build/cli-intermediates"
