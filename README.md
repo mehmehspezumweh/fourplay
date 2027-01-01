@@ -42,7 +42,13 @@ While Channel 4 launched an official Google TV app for Chromecast and Google TV 
 
 ## Installation
 
-Download the latest `FourPlay-v*.apk` from the **Releases** page, then install it using a TV file manager / Downloader app or via ADB:
+### Option 1: Downloader App (Easiest on Fire TV / Android TV / Shield)
+1. Open the **Downloader by AFTVnews** app on your TV.
+2. Enter code **`9849175`** (or `aftv.news/9849175`) — this always downloads the latest release APK (`FourPlay-latest.apk`).
+3. Follow the prompt to install.
+
+### Option 2: Direct APK or ADB
+Download the latest `FourPlay-v*.apk` from the **Releases** page, then install it using a TV file manager or via ADB:
 
 ```bash
 adb connect <your-tv-ip>:5555
