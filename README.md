@@ -8,28 +8,28 @@ While Channel 4 launched an official Google TV app for Chromecast and Google TV 
 
 ## Features
 
-- **5-Channel Live TV EPG Grid with Top-Right Live PiP:** Replaces Channel 4's basic Live TV cards with a horizontal timeline Electronic Programme Guide (**Channel 4, E4, Film4, More4, 4seven**). Press **Back** while watching a live channel and the stream stays playing in a live **Picture-in-Picture mini-player** in the top-right corner of the guide while you browse — select the same channel to snap straight back to fullscreen with zero rebuffering, or pick another channel to switch seamlessly.
+- **5-Channel Live TV EPG Grid with Top-Right Live PiP:** Replaces Channel 4's basic Live TV cards with a smooth horizontal timeline Electronic Programme Guide (**Channel 4, E4, Film4, More4, 4seven**) featuring genuine official SVG channel logos. Press **Back** while watching a live channel and the stream stays playing in a clean, borderless **Picture-in-Picture mini-player** in the top-right corner of the guide while you browse — select the same channel to snap straight back to fullscreen with zero rebuffering, or pick another channel to switch seamlessly.
 - **Upcoming Programme Reminders & Auto-Switch:** Press **OK** on any future programme in the EPG to set an in-app **Reminder** (`🔔`, pops up 1 minute before start) or **Auto-Switch at Start** (`⚡ AUTO`, 5-second countdown before tuning automatically).
 - **TiviMate-Style Now & Next Channel-Zap Banner:** Zapping with `CH+`/`CH-` or number keys (`1`–`5`) shows a sleek 4-second bottom banner with channel number, live progress bar, current programme, and what's up next — without leaving fullscreen video.
 - **Numeric Remote Channel Shortcuts (`1`–`5`):** Jump straight to **1** (Channel 4), **2** (E4), **3** (Film4), **4** (More4), or **5** (4seven) on TV and HDMI-CEC remotes.
 - **Unified Player OSD & Time Slider:** Clean single-line transport bar on D-Pad/OK (auto-hides after 4.5 seconds) with **Skip Back (`−10s`)**, **Play/Pause**, **Skip Forward (`+10s`)**, interactive **Time Slider** (press **Up** to scrub with **Left/Right**), Live TV **Restart**, **● LIVE** timeshift controls, and **CC** subtitles toggle.
 - **Subtitle Preference Memory:** Remembers your preferred CC (subtitles) on/off state across sessions.
-- **Native FourPlay Options in Settings:** Integrated directly into Channel 4's **Settings** menu beneath *Sign Out* (*Live TV Guide Style*, *Startup Screen*, *Streaming Endpoint*, *Reload*, *Clear Cache & Sign Out*) with a background **GitHub Releases update checker**.
+- **Native-Matched Settings, App Information & In-App Updater:** **FourPlay Options** and **App Information** are styled to match Channel 4's native TV Settings menu (*Live TV Guide Style*, *Startup Screen*, *Streaming Endpoint*, *Reload*, *Clear Cache & Sign Out*, plus bounded in-memory diagnostics with QR pre-filled GitHub issue reporting). When a new release is available, a left-menu **Update** entry opens a full-screen Update & Changelog page with an in-app download progress bar and 1-click APK installer.
 - **True 10-Foot Big Screen TV Interface & QR Sign-In:** Loads Channel 4's dedicated Google TV Big Screen app (`1920x1080` / `1280x720` Leanback UI) with QR-code / 4-digit PIN login at `channel4.com/code`.
 - **Hardware Widevine DRM & 1080p / 4K Scaling:** Automatically grants HTML5 EME (`RESOURCE_PROTECTED_MEDIA_ID`) to the system Chromium `WebView` and normalizes Android TV DPI scaling for edge-to-edge playback.
-- **Featherweight Footprint:** Pure Android framework Java with zero third-party SDKs or trackers (~50 KB APK, fast cold launch, native 16:9 Leanback banner).
+- **Featherweight Footprint:** Pure Android framework Java with zero third-party SDKs or trackers (~73 KB APK, fast cold launch, native 16:9 Leanback banner).
 
 ---
 
 ## Screenshots
 
-| 10-Foot Big Screen Home | 5-Channel Live TV EPG with Top-Right Live PiP |
+| 5-Channel Live TV EPG with Top-Right Live PiP | 10-Foot Big Screen Home |
 | :---: | :---: |
-| ![FourPlay 10-Foot Home](docs/screenshots/home.png) | ![FourPlay Live EPG with PiP](docs/screenshots/epg-pip.png) |
+| ![FourPlay Live EPG with PiP](docs/screenshots/epg-pip.png) | ![FourPlay 10-Foot Home](docs/screenshots/home.png) |
 
-| Now & Next Channel-Zap Banner | FourPlay Options |
+| Native-Matched FourPlay Options | Native-Matched App Information |
 | :---: | :---: |
-| ![Now and Next Zap Banner](docs/screenshots/zap-banner.png) | ![FourPlay Options](docs/screenshots/options.png) |
+| ![FourPlay Options](docs/screenshots/options.png) | ![FourPlay App Information](docs/screenshots/app-info.png) |
 
 ---
 
@@ -46,10 +46,10 @@ Download the latest `FourPlay-v*.apk` from the **Releases** page, then install i
 
 ```bash
 adb connect <your-tv-ip>:5555
-adb install --no-incremental -r FourPlay-v1.0.0.apk
+adb install --no-incremental -r FourPlay-v1.3.1.apk
 ```
 
-FourPlay registers both `LEANBACK_LAUNCHER` and `LAUNCHER` intent filters, so it appears automatically on the Android TV / Google TV home screen and third-party TV launchers.
+FourPlay registers both `LEANBACK_LAUNCHER` and `LAUNCHER` intent filters, so it appears automatically on the Android TV / Google TV home screen and third-party TV launchers. Future releases can be installed directly from inside the app via **Update** in the left menu or **Settings → App Information → Check for Updates**.
 
 ---
 
@@ -64,7 +64,7 @@ export ANDROID_SDK_ROOT=/path/to/android-sdk
 ./scripts/build_apk_cli.sh
 ```
 
-Output: `app/build/outputs/apk/release/FourPlay-v1.0.0.apk` (4-byte `zipalign`ed and v2+v3 signed).
+Output: `app/build/outputs/apk/release/FourPlay-v1.3.1.apk` (4-byte `zipalign`ed and v2+v3 signed).
 
 ### Option B: Android Studio / Gradle
 1. Run `python3 scripts/generate_assets.py` once to generate `tv_banner.png` and `ic_launcher.png`.
